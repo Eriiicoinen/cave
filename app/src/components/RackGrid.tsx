@@ -6,10 +6,12 @@ type Props = {
   wines?: Map<string, Wine>
   onCell?: (row: number, col: number, bottle: Bottle | undefined) => void
   selected?: { row: number; col: number } | null
+  /** Miniature sans numéros de rangées et colonnes (aperçus). */
+  mini?: boolean
 }
 
 /** Casier vu de face : une capsule par case, colorée selon le vin, en pointillés si la case est libre. */
-export default function RackGrid({ rack, bottles = [], wines, onCell, selected }: Props) {
+export default function RackGrid({ rack, bottles = [], wines, onCell, selected, mini }: Props) {
   const at = new Map(bottles.filter((b) => b.rack_id === rack.id).map((b) => [`${b.slot_row}:${b.slot_col}`, b]))
   const range = (n: number) => Array.from({ length: n }, (_, i) => i)
   const cell = (r: number, c: number) => {
@@ -21,6 +23,13 @@ export default function RackGrid({ rack, bottles = [], wines, onCell, selected }
       <button key={`${r}:${c}`} type="button" aria-label={label} title={label} disabled={!onCell}
         className={`cap${b ? ` full c-${wine?.color ?? 'autre'}` : ''}${isSel ? ' sel' : ''}`}
         onClick={() => onCell?.(r, c, b)} />
+    )
+  }
+  if (mini) {
+    return (
+      <div className="rack mini" style={{ gridTemplateColumns: `repeat(${rack.cols}, minmax(0, 1fr))` }}>
+        {range(rack.rows).flatMap((r) => range(rack.cols).map((c) => cell(r, c)))}
+      </div>
     )
   }
   return (

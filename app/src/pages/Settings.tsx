@@ -48,15 +48,29 @@ function QuickSetup({ householdId, onDone }: { householdId: string; onDone: () =
     <form className="card stack" onSubmit={submit}>
       <h2>Mes casiers</h2>
       <p className="muted" style={{ margin: 0 }}>
-        Indique leur taille. Tu pourras ensuite renommer chaque casier ou changer sa taille s'ils ne sont pas tous pareils.
+        Un casier = un meuble ou une étagère à bouteilles. Chaque case accueille une bouteille.
       </p>
-      <div className="grid-3">
-        <Stepper label="Casiers" value={count} set={setCount} max={12} />
-        <Stepper label="Rangées" value={rows} set={setRows} />
-        <Stepper label="Colonnes" value={cols} set={setCols} />
+      <Stepper label="Combien de casiers ?" value={count} set={setCount} max={12} />
+      <div className="stack" style={{ gap: 6 }}>
+        <span style={{ fontWeight: 600 }}>Taille de chaque casier</span>
+        <div className="grid-2">
+          <Stepper label="Rangées ↕" value={rows} set={setRows} />
+          <Stepper label="Colonnes ↔" value={cols} set={setCols} />
+        </div>
+        <small className="muted">Rangées de haut en bas (A, B, C…), colonnes de gauche à droite (1, 2, 3…). La case « B3 » = 2e rangée, 3e colonne.</small>
       </div>
-      <p className="muted small" style={{ margin: 0 }}>Aperçu d'un casier ({rows * cols} cases, {count * rows * cols} en tout) :</p>
-      <RackGrid rack={preview({ name: '', rows, cols })} />
+      <p className="muted small" style={{ margin: 0 }}>
+        Aperçu : {count} casier{count > 1 ? 's' : ''} de {rows * cols} cases = <strong>{count * rows * cols} bouteilles</strong> au maximum.
+        S'ils ne sont pas tous pareils, tu ajusteras chacun ensuite.
+      </p>
+      <div className="mini-racks">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} className="mini-rack">
+            <span className="small muted">Casier {i + 1}</span>
+            <RackGrid rack={preview({ name: '', rows, cols })} mini />
+          </div>
+        ))}
+      </div>
       <button className="btn primary" disabled={busy}>{busy ? '…' : `Créer ${count} casier${count > 1 ? 's' : ''}`}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
@@ -90,8 +104,8 @@ function RackSheet({ rack, onClose, onSave, onDelete, used }: {
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Casier du haut, Rouges de garde…" />
         </label>
         <div className="grid-2">
-          <Stepper label="Rangées" value={rows} set={setRows} />
-          <Stepper label="Colonnes" value={cols} set={setCols} />
+          <Stepper label="Rangées ↕" value={rows} set={setRows} />
+          <Stepper label="Colonnes ↔" value={cols} set={setCols} />
         </div>
         <RackGrid rack={preview({ name, rows, cols })} />
         <button className="btn primary" disabled={busy}>Enregistrer</button>
