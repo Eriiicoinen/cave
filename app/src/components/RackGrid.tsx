@@ -5,24 +5,31 @@ type Props = {
   bottles?: Bottle[]
   wines?: Map<string, Wine>
   onCell?: (row: number, col: number, bottle: Bottle | undefined) => void
-  selected?: { row: number; col: number } | null
+  /** Cases mises en avant (sélection, bouteille cherchée). */
+  highlight?: { row: number; col: number }[]
+  /** Bouteilles estompées (filtre actif) : seules celles-ci restent vives. */
+  dimExcept?: Set<string> | null
   /** Miniature sans numéros de rangées et colonnes (aperçus). */
   mini?: boolean
 }
 
 /** Casier vu de face : une capsule par case, colorée selon le vin, en pointillés si la case est libre. */
-export default function RackGrid({ rack, bottles = [], wines, onCell, selected, mini }: Props) {
+export default function RackGrid({ rack, bottles = [], wines, onCell, highlight = [], dimExcept, mini }: Props) {
   const at = new Map(bottles.filter((b) => b.rack_id === rack.id).map((b) => [`${b.slot_row}:${b.slot_col}`, b]))
+  const hl = new Set(highlight.map((h) => `${h.row}:${h.col}`))
   const range = (n: number) => Array.from({ length: n }, (_, i) => i)
   const cell = (r: number, c: number) => {
     const b = at.get(`${r}:${c}`)
     const wine = b ? wines?.get(b.wine_id) : undefined
-    const isSel = selected?.row === r && selected?.col === c
-    const label = `${slotLabel(r, c)} : ${wine ? wineTitle(wine) : b ? 'bouteille' : 'libre'}`
+    const label = `${slotLabel(r, c)} : ${wine ? wineTitle(wine) : b ? 'bouteille' : 'libre'}${b?.reserved_for ? ` (réservée : ${b.reserved_for})` : ''}`
+    const cls = ['cap']
+    if (b) cls.push('full', `c-${wine?.color ?? 'autre'}`)
+    if (b?.reserved_for) cls.push('reserved')
+    if (hl.has(`${r}:${c}`)) cls.push('sel')
+    if (b && dimExcept && !dimExcept.has(b.id)) cls.push('dim')
     return (
       <button key={`${r}:${c}`} type="button" aria-label={label} title={label} disabled={!onCell}
-        className={`cap${b ? ` full c-${wine?.color ?? 'autre'}` : ''}${isSel ? ' sel' : ''}`}
-        onClick={() => onCell?.(r, c, b)} />
+        className={cls.join(' ')} onClick={() => onCell?.(r, c, b)} />
     )
   }
   if (mini) {

@@ -1,6 +1,6 @@
 # Ma Cave : spécification produit
 
-> Statut (2026-11-29) : **M0 terminé** (socle en ligne, casiers). Prochaine étape : M1, le scan d'étiquette.
+> Statut (2026-11-29) : **M0 → M7 livrés** (voir §11). À éprouver en vrai avec la cave : précision du scan, pertinence des accords.
 > App sœur de **Recettes & Menus** (https://eriiicoinen.github.io/recettes/), avec laquelle elle partage le foyer, les comptes et le connecteur Claude.
 
 ## 1. Objectif
@@ -186,3 +186,21 @@ C'est terminé quand :
 8. **Nom** : Ma Cave. Adresse : https://eriiicoinen.github.io/cave/
 9. **5 casiers** ; taille réglable casier par casier dans Réglages.
 10. **Données** : tables `cellar_racks`, `cellar_wines`, `cellar_bottles` (une ligne par bouteille physique, avec sa case), `cellar_movements` (entrées, sorties, dégustation). Migration dans le dépôt `recettes`.
+
+## 11. État de la livraison (2026-11-29)
+
+| Épopée | Livré | Écarts / remarques |
+|---|---|---|
+| 1 Compte & synchro | Connexion partagée avec Recettes, temps réel, consultation hors ligne, **sorties hors ligne mises en file** | — |
+| 2 Entrées | Scan d'étiquette (Claude vision), fiche vérifiable avec champs « estimé », doublons, quantité, choix des cases, saisie manuelle, photo d'étiquette gardée | Mode rafale, multi-bouteilles, facture : non faits (P2, cave < 50) ; ajout via Claude : oui (connecteur) |
+| 3 Sorties | Par photo, liste, case du casier ; motif ; repas du jour proposé ; annuler ; dernière bouteille → à racheter ; note juste après | Rappel « le lendemain » : carte sur l'accueil pendant 7 jours (pas de notification push) |
+| 4 Cave | Liste (recherche, filtres, tris, pastille de garde), vue casiers (filtre qui estompe), fiche vin, déplacer, réserver, « à ranger » | — |
+| 5 Accords | « Ce soir » avec le menu Recettes, achat conseillé, « que cuisiner avec ce vin » (carnet + idées), rappels de service sur l'accueil, repas avec invités (+ réserver les bouteilles), **badge « ✓ Dans ta cave » dans Recettes** | Rappels : dans l'app, pas en push |
+| 6 Équilibre & achats | Tableau couleurs/autonomie, régions, horizons, alertes de saison, analyse du sommelier (cave + bu + menus), liste d'achats (envies, à racheter, équilibre, conseils), partage, mode « en magasin » | Pas de prix (décision) ; foire aux vins : non faite |
+| 7 Mémoire | Notes, coups de cœur (galerie + partage), journal, vins goûtés ailleurs | — |
+| 8 Garde | Pastilles, frise de garde avec embouteillages, « à boire en priorité » sur l'accueil | Alerte mensuelle push : non (affichage dans l'app) |
+| 9 Ludique | Roulette (pondérée, secouer = relancer sur Android), Tour de France, 12 badges, défi du mois, dégustation à l'aveugle, bilan de l'année | Classement du foyer : score personnel (utilisateur seul) |
+| 10 Connecteur Claude | `list_cellar`, `add_bottles`, `remove_bottle`, `cellar_journal` dans le connecteur Recettes existant | Claude choisit lui-même le vin à partir de l'inventaire |
+| 11 Réglages | Casiers, thème auto/clair/sombre, export CSV et JSON | — |
+
+**Technique** : fonction Supabase `cellar` (scan, accords, cuisine, équilibre, invités) sur Claude Opus 5.5 (secret `CELLAR_MODEL` pour changer), migrations `…_cellar.sql` et `…_cellar_more.sql` (dépôt `recettes`). Mode démo local : `npm run dev` puis `/?demo`.

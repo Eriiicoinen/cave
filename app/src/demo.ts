@@ -1,0 +1,52 @@
+// Données fictives pour tester l'affichage en local (npm run dev, puis /?demo). Jamais utilisé en production.
+import type { Cellar, Movement, Wine } from './lib/cellar'
+
+const y = new Date().getFullYear()
+const base = { household_id: 'demo', country: 'France', abv: 13, volume_cl: 75, serving_temp: '16-17 °C', decant_minutes: null, notes: null, label_url: null, created_at: new Date().toISOString(), estimated: ['drink_until'] }
+const w = (id: string, o: Partial<Wine>): Wine => ({
+  ...base, id, producer: null, cuvee: null, appellation: null, region: null, color: 'rouge', vintage: null, grapes: [], drink_from: null, peak_from: null,
+  peak_until: null, drink_until: null, profile: null, pairings: [{ name: 'Gigot d\'agneau', why: 'Tanins souples' }], ...o,
+})
+
+const wines: Wine[] = [
+  w('w1', { producer: 'Domaine Combier', appellation: 'Crozes-Hermitage', vintage: y - 5, region: 'Rhône', grapes: ['Syrah'], drink_from: y - 2, peak_from: y - 1, peak_until: y + 1, drink_until: y + 3, profile: 'Rouge fruité et poivré' }),
+  w('w2', { producer: 'William Fèvre', appellation: 'Chablis', cuvee: 'Champs Royaux', color: 'blanc', vintage: y - 3, region: 'Bourgogne', grapes: ['Chardonnay'], drink_from: y - 2, drink_until: y, profile: 'Blanc sec minéral', serving_temp: '10-12 °C' }),
+  w('w3', { producer: 'Château Musar', appellation: 'Bekaa Valley', color: 'rouge', vintage: y - 15, country: 'Liban', region: 'Bekaa', grapes: ['Cabernet sauvignon', 'Cinsault'], drink_from: y - 5, drink_until: y - 1 }),
+  w('w4', { producer: 'Bollinger', appellation: 'Champagne', cuvee: 'Spécial Cuvée', color: 'bulles', region: 'Champagne', grapes: ['Pinot noir', 'Chardonnay'], drink_from: y - 1, drink_until: y + 4 }),
+  w('w5', { producer: 'Château Guiraud', appellation: 'Sauternes', color: 'doux', vintage: y - 8, region: 'Bordeaux', grapes: ['Sémillon'], drink_from: y + 2, peak_from: y + 6, peak_until: y + 15, drink_until: y + 25 }),
+  w('w6', { producer: 'Domaine Tempier', appellation: 'Bandol', color: 'rosé', vintage: y - 1, region: 'Provence', grapes: ['Mourvèdre'] }),
+]
+
+const at = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString()
+const mv = (id: string, wine_id: string, daysAgo: number, o: Partial<Movement> = {}): Movement => ({
+  id, wine_id, kind: 'out', reason: 'bue', quantity: 1, at: at(daysAgo), week_item_id: null, recipe_id: null, dish: null,
+  rating: null, favorite: false, rebuy: false, comment: null, ...o,
+})
+
+export const DEMO: Cellar = {
+  racks: [
+    { id: 'r1', household_id: 'demo', name: 'Casier 1', rows: 4, cols: 6, position: 0 },
+    { id: 'r2', household_id: 'demo', name: 'Casier 2', rows: 3, cols: 5, position: 1 },
+  ],
+  wines,
+  bottles: [
+    { id: 'b1', wine_id: 'w1', rack_id: 'r1', slot_row: 0, slot_col: 0, added_at: at(30), reserved_for: null },
+    { id: 'b2', wine_id: 'w1', rack_id: 'r1', slot_row: 0, slot_col: 1, added_at: at(30), reserved_for: null },
+    { id: 'b3', wine_id: 'w2', rack_id: 'r1', slot_row: 1, slot_col: 2, added_at: at(20), reserved_for: null },
+    { id: 'b4', wine_id: 'w3', rack_id: 'r1', slot_row: 2, slot_col: 4, added_at: at(200), reserved_for: null },
+    { id: 'b5', wine_id: 'w4', rack_id: 'r2', slot_row: 0, slot_col: 0, added_at: at(5), reserved_for: 'Réveillon' },
+    { id: 'b6', wine_id: 'w5', rack_id: 'r2', slot_row: 1, slot_col: 3, added_at: at(90), reserved_for: null },
+    { id: 'b7', wine_id: 'w6', rack_id: null, slot_row: null, slot_col: null, added_at: at(1), reserved_for: null },
+  ],
+  movements: [
+    mv('m1', 'w1', 2, { dish: 'Gigot d\'agneau' }),
+    mv('m2', 'w2', 40, { dish: 'Saumon au four', rating: 5, favorite: true, comment: 'Superbe tension' }),
+    mv('m3', 'w4', 300, { rating: 4, rebuy: true }),
+    mv('m4', 'w6', 10, { rating: 3 }),
+    { ...mv('m5', 'w1', 30), kind: 'in', reason: null, quantity: 3 },
+  ],
+  wishes: [
+    { id: 'x1', name: 'Morgon Côte du Py', color: 'rouge', source: 'ailleurs', why: null, rating: 5, comment: 'Au resto', where_tasted: 'Chez Paul', label_url: null, wine_id: null, done: false, created_at: at(12) },
+    { id: 'x2', name: 'Crémant d\'Alsace (×3)', color: 'bulles', source: 'équilibre', why: 'Pour les apéros', rating: null, comment: null, where_tasted: null, label_url: null, wine_id: null, done: false, created_at: at(3) },
+  ],
+}

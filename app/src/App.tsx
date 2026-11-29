@@ -1,15 +1,28 @@
 import { Camera, Compass, Home as HomeIcon, ShoppingBag, Wine } from 'lucide-react'
-import { createContext, useContext } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { HashRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import { useCellar } from './lib/cellar'
+import { ToastProvider } from './components/Toast'
+import { useCellar, type Cellar } from './lib/cellar'
 import { SessionProvider, useSession } from './lib/session'
 import { configMissing, RECETTES_URL } from './lib/supabase'
 import CellarPage from './pages/Cellar'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Scan from './pages/Scan'
-import Settings from './pages/Settings'
-import Soon from './pages/Soon'
+import WineDetail from './pages/WineDetail'
+
+// Écrans moins fréquents : chargés à la demande
+const Explore = lazy(() => import('./pages/Explore'))
+const Journal = lazy(() => import('./pages/Journal'))
+const Garde = lazy(() => import('./pages/Garde'))
+const Balance = lazy(() => import('./pages/Balance'))
+const TourDeFrance = lazy(() => import('./pages/TourDeFrance'))
+const Bilan = lazy(() => import('./pages/Bilan'))
+const Blind = lazy(() => import('./pages/Blind'))
+const Roulette = lazy(() => import('./pages/Roulette'))
+const Occasion = lazy(() => import('./pages/Occasion'))
+const Shopping = lazy(() => import('./pages/Shopping'))
+const Settings = lazy(() => import('./pages/Settings'))
 
 type CellarCtx = ReturnType<typeof useCellar>
 const CellarContext = createContext<CellarCtx | null>(null)
@@ -29,8 +42,21 @@ const TABS = [
   { to: '/achats', label: 'Achats', icon: ShoppingBag },
 ]
 
+// Mode démo, uniquement en développement local : /?demo
+const DEMO_MODE = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')
+
+function DemoCave() {
+  const [data, setData] = useState<Cellar | null>(null)
+  useEffect(() => { void import('./demo').then((m) => setData(m.DEMO)) }, [])
+  if (!data) return null
+  const noop = async () => {}
+  const value = { ...data, householdId: 'demo', loading: false, offline: false, reload: noop, hideBottle: () => {} }
+  return <CaveLayout cellar={value} />
+}
+
 function Shell() {
   const { session, household, loading } = useSession()
+  if (DEMO_MODE) return <DemoCave />
 
   if (configMissing) {
     return <main className="center-page"><p className="error">Configuration Supabase manquante (.env.local).</p></main>
@@ -50,20 +76,34 @@ function Shell() {
 }
 
 function Cave({ householdId }: { householdId: string }) {
-  const cellar = useCellar(householdId)
+  return <CaveLayout cellar={useCellar(householdId)} />
+}
+
+function CaveLayout({ cellar }: { cellar: CellarCtx }) {
   return (
     <CellarContext.Provider value={cellar}>
       <div className="app">
         <div className="content">
-          <Routes>
-            <Route path="/accueil" element={<Home />} />
-            <Route path="/cave" element={<CellarPage />} />
-            <Route path="/scan" element={<Scan />} />
-            <Route path="/explorer" element={<Soon page="explorer" />} />
-            <Route path="/achats" element={<Soon page="achats" />} />
-            <Route path="/reglages" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/accueil" replace />} />
-          </Routes>
+          <Suspense fallback={<p className="muted">Chargement…</p>}>
+            <Routes>
+              <Route path="/accueil" element={<Home />} />
+              <Route path="/cave" element={<CellarPage />} />
+              <Route path="/vin/:id" element={<WineDetail />} />
+              <Route path="/scan" element={<Scan />} />
+              <Route path="/explorer" element={<Explore />} />
+              <Route path="/explorer/journal" element={<Journal />} />
+              <Route path="/explorer/garde" element={<Garde />} />
+              <Route path="/explorer/equilibre" element={<Balance />} />
+              <Route path="/explorer/tour-de-france" element={<TourDeFrance />} />
+              <Route path="/explorer/bilan" element={<Bilan />} />
+              <Route path="/explorer/aveugle" element={<Blind />} />
+              <Route path="/roulette" element={<Roulette />} />
+              <Route path="/occasion" element={<Occasion />} />
+              <Route path="/achats" element={<Shopping />} />
+              <Route path="/reglages" element={<Settings />} />
+              <Route path="*" element={<Navigate to="/accueil" replace />} />
+            </Routes>
+          </Suspense>
         </div>
         <nav className="tabbar">
           {TABS.map((t) => (
@@ -81,9 +121,11 @@ function Cave({ householdId }: { householdId: string }) {
 export default function App() {
   return (
     <SessionProvider>
-      <HashRouter>
-        <Shell />
-      </HashRouter>
+      <ToastProvider>
+        <HashRouter>
+          <Shell />
+        </HashRouter>
+      </ToastProvider>
     </SessionProvider>
   )
 }

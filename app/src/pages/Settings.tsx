@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import RackGrid from '../components/RackGrid'
 import Sheet from '../components/Sheet'
-import { addRacks, deleteRack, updateRack, type Rack, type RackInput } from '../lib/cellar'
+import { addRacks, deleteRack, placeOf, REASONS, updateRack, wineTitle, type Rack, type RackInput } from '../lib/cellar'
 import { useSession } from '../lib/session'
 import { RECETTES_URL, supabase } from '../lib/supabase'
 
@@ -124,6 +124,68 @@ function RackSheet({ rack, onClose, onSave, onDelete, used }: {
   )
 }
 
+function ThemeCard() {
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('cave.theme') ?? 'auto' } catch { return 'auto' } })
+  const pick = (t: string) => {
+    setTheme(t)
+    try { localStorage.setItem('cave.theme', t) } catch { /* ignoré */ }
+    if (t === 'auto') delete document.documentElement.dataset.theme
+    else document.documentElement.dataset.theme = t
+  }
+  return (
+    <section className="card stack">
+      <h2>Apparence</h2>
+      <div className="segmented three" role="tablist">
+        {[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Cave sombre']].map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={theme === v} onClick={() => pick(v)}>{l}</button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function download(name: string, type: string, content: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([content], { type }))
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+function ExportCard() {
+  const cave = useCave()
+  const day = new Date().toISOString().slice(0, 10)
+  const csv = () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const head = ['Vin', 'Domaine', 'Appellation', 'Cuvée', 'Millésime', 'Couleur', 'Région', 'Pays', 'Emplacement', 'Réservée', 'Prêt dès', 'Boire avant']
+    const rows = cave.bottles.map((b) => {
+      const w = cave.wines.find((x) => x.id === b.wine_id)
+      return w ? [wineTitle(w), w.producer, w.appellation, w.cuvee, w.vintage, w.color, w.region, w.country, placeOf(b, cave.racks), b.reserved_for, w.drink_from, w.drink_until] : []
+    })
+    const out = cave.movements.filter((m) => m.kind === 'out').map((m) => {
+      const w = cave.wines.find((x) => x.id === m.wine_id)
+      return [m.at.slice(0, 10), w ? wineTitle(w) : '', REASONS[m.reason!], m.dish, m.rating, m.favorite ? 'oui' : '', m.comment]
+    })
+    download(`ma-cave-${day}.csv`, 'text/csv;charset=utf-8',
+      '﻿' + [head, ...rows].map((r) => r.map(esc).join(';')).join('\n')
+      + '\n\nJournal\n' + [['Date', 'Vin', 'Sortie', 'Plat', 'Note', 'Coup de cœur', 'Commentaire'], ...out].map((r) => r.map(esc).join(';')).join('\n'))
+  }
+  const json = () => {
+    const { racks, wines, bottles, movements, wishes } = cave
+    download(`ma-cave-${day}.json`, 'application/json', JSON.stringify({ exported_at: new Date().toISOString(), racks, wines, bottles, movements, wishes }, null, 2))
+  }
+  return (
+    <section className="card stack">
+      <h2>Sauvegarde</h2>
+      <p className="muted small" style={{ margin: 0 }}>Exporte ta cave et ton journal (tableur ou sauvegarde complète).</p>
+      <div className="grid-2">
+        <button className="btn" onClick={csv}>Tableur (CSV)</button>
+        <button className="btn" onClick={json}>Complète (JSON)</button>
+      </div>
+    </section>
+  )
+}
+
 export default function Settings() {
   const { household, session } = useSession()
   const { racks, bottles, loading, reload } = useCave()
@@ -156,6 +218,9 @@ export default function Settings() {
           <button className="btn soft" onClick={() => setEditing('new')}><Plus size={20} /> Ajouter un casier</button>
         </section>
       )}
+
+      <ThemeCard />
+      <ExportCard />
 
       <section className="card stack">
         <h2>Compte</h2>

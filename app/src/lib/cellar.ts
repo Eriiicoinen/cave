@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { shrinkImage } from './images'
 import { supabase } from './supabase'
 
 export type WineColor = 'rouge' | 'blanc' | 'rosé' | 'bulles' | 'doux' | 'autre'
@@ -17,9 +18,7 @@ export type Pairing = { name: string; why: string }
 
 export type Rack = { id: string; household_id: string; name: string; rows: number; cols: number; position: number }
 
-export type Wine = {
-  id: string
-  household_id: string
+export type WineFields = {
   producer: string | null
   cuvee: string | null
   appellation: string | null
@@ -39,14 +38,35 @@ export type Wine = {
   profile: string | null
   pairings: Pairing[]
   notes: string | null
-  label_url: string | null
   estimated: string[]
-  created_at: string
 }
 
-export type Bottle = { id: string; wine_id: string; rack_id: string | null; slot_row: number | null; slot_col: number | null; added_at: string }
+export type Wine = WineFields & { id: string; household_id: string; label_url: string | null; created_at: string }
 
-export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[] }
+export type Bottle = {
+  id: string; wine_id: string; rack_id: string | null; slot_row: number | null; slot_col: number | null
+  added_at: string; reserved_for: string | null
+}
+
+export type Reason = 'bue' | 'offerte' | 'cassée' | 'bouchonnée' | 'autre'
+export const REASONS: Record<Reason, string> = { bue: 'Bue', offerte: 'Offerte', cassée: 'Cassée', bouchonnée: 'Bouchonnée', autre: 'Autre' }
+
+export type Movement = {
+  id: string; wine_id: string; kind: 'in' | 'out'; reason: Reason | null; quantity: number; at: string
+  week_item_id: string | null; recipe_id: string | null; dish: string | null
+  rating: number | null; favorite: boolean; rebuy: boolean; comment: string | null
+}
+
+export type WishSource = 'envie' | 'ailleurs' | 'racheter' | 'équilibre' | 'conseil'
+export type Wish = {
+  id: string; name: string; color: WineColor | null; source: WishSource; why: string | null
+  rating: number | null; comment: string | null; where_tasted: string | null; label_url: string | null
+  wine_id: string | null; done: boolean; created_at: string
+}
+
+export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[]; movements: Movement[]; wishes: Wish[] }
+
+export type Slot = { rack_id: string; row: number; col: number }
 
 /** Case d'un casier : rangée en lettre, colonne en chiffre (« B3 »). */
 export function slotLabel(row: number, col: number) {
@@ -59,27 +79,63 @@ export function wineTitle(w: Pick<Wine, 'producer' | 'cuvee' | 'appellation' | '
   return w.vintage ? `${main} ${w.vintage}` : main
 }
 
-const EMPTY: Cellar = { racks: [], wines: [], bottles: [] }
+export function placeOf(b: Bottle, racks: Rack[]) {
+  const rack = b.rack_id ? racks.find((r) => r.id === b.rack_id) : undefined
+  return rack && b.slot_row != null && b.slot_col != null ? `${rack.name} · ${slotLabel(b.slot_row, b.slot_col)}` : 'À ranger'
+}
+
+const EMPTY: Cellar = { racks: [], wines: [], bottles: [], movements: [], wishes: [] }
 
 async function fetchCellar(householdId: string): Promise<Cellar> {
-  const [racks, wines, bottles] = await Promise.all([
+  const [racks, wines, bottles, movements, wishes] = await Promise.all([
     supabase.from('cellar_racks').select('*').eq('household_id', householdId).order('position').order('created_at'),
     supabase.from('cellar_wines').select('*').eq('household_id', householdId),
-    supabase.from('cellar_bottles').select('id, wine_id, rack_id, slot_row, slot_col, added_at').eq('household_id', householdId),
+    supabase.from('cellar_bottles').select('id, wine_id, rack_id, slot_row, slot_col, added_at, reserved_for').eq('household_id', householdId),
+    supabase.from('cellar_movements').select('id, wine_id, kind, reason, quantity, at, week_item_id, recipe_id, dish, rating, favorite, rebuy, comment')
+      .eq('household_id', householdId).order('at', { ascending: false }).limit(2000),
+    supabase.from('cellar_wishlist').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
   ])
-  const error = racks.error ?? wines.error ?? bottles.error
+  const error = racks.error ?? wines.error ?? bottles.error ?? movements.error ?? wishes.error
   if (error) throw error
-  return { racks: racks.data as Rack[], wines: wines.data as Wine[], bottles: bottles.data as Bottle[] }
+  return {
+    racks: racks.data as Rack[], wines: wines.data as Wine[], bottles: bottles.data as Bottle[],
+    movements: movements.data as Movement[], wishes: wishes.data as Wish[],
+  }
 }
+
+// ---------- Sorties hors ligne : mises en file, appliquées au retour du réseau ----------
+
+type QueuedOut = { bottle_id: string; reason: Reason; week_item_id: string | null; recipe_id: string | null; dish: string | null }
+const QUEUE_KEY = 'cave.queue'
+function readQueue(): QueuedOut[] {
+  try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]') as QueuedOut[] } catch { return [] }
+}
+function writeQueue(q: QueuedOut[]) {
+  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)) } catch { /* stockage bloqué */ }
+}
+async function flushQueue() {
+  const q = readQueue()
+  if (!q.length) return
+  const left: QueuedOut[] = []
+  for (const op of q) {
+    const { error } = await supabase.rpc('cellar_take_out', {
+      p_bottle: op.bottle_id, p_reason: op.reason, p_week_item: op.week_item_id, p_recipe: op.recipe_id, p_dish: op.dish,
+    })
+    // « introuvable » : déjà sortie ailleurs, on l'oublie ; erreur réseau : on garde pour plus tard
+    if (error && !/introuvable/i.test(error.message)) left.push(op)
+  }
+  writeQueue(left)
+}
+export const pendingCount = () => readQueue().length
 
 /**
  * Toute la cave en mémoire (moins de 50 bouteilles : un seul chargement suffit), gardée en cache
  * pour la consulter hors ligne, et rechargée dès qu'un changement arrive (temps réel).
  */
 export function useCellar(householdId: string) {
-  const cacheKey = `cave.cellar.${householdId}`
+  const cacheKey = `cave.cellar2.${householdId}`
   const [cellar, setCellar] = useState<Cellar>(() => {
-    try { return (JSON.parse(localStorage.getItem(cacheKey) ?? 'null') as Cellar | null) ?? EMPTY } catch { return EMPTY }
+    try { return { ...EMPTY, ...(JSON.parse(localStorage.getItem(cacheKey) ?? 'null') as Cellar | null) } } catch { return EMPTY }
   })
   const [loading, setLoading] = useState(true)
   const [offline, setOffline] = useState(false)
@@ -87,8 +143,11 @@ export function useCellar(householdId: string) {
 
   const reload = useCallback(async () => {
     try {
+      await flushQueue()
       const c = await fetchCellar(householdId)
-      setCellar(c)
+      const pending = new Set(readQueue().map((q) => q.bottle_id))
+      const shown = pending.size ? { ...c, bottles: c.bottles.filter((b) => !pending.has(b.id)) } : c
+      setCellar(shown)
       setOffline(false)
       try { localStorage.setItem(cacheKey, JSON.stringify(c)) } catch { /* stockage plein ou bloqué */ }
     } catch {
@@ -99,11 +158,11 @@ export function useCellar(householdId: string) {
   }, [householdId, cacheKey])
 
   useEffect(() => {
-    void reload()
     const soon = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void reload(), 250) }
+    soon()
     const filter = `household_id=eq.${householdId}`
     const ch = supabase.channel(`cellar-${householdId}`)
-    for (const table of ['cellar_racks', 'cellar_wines', 'cellar_bottles']) {
+    for (const table of ['cellar_racks', 'cellar_wines', 'cellar_bottles', 'cellar_movements', 'cellar_wishlist']) {
       ch.on('postgres_changes', { event: '*', schema: 'public', table, filter }, soon)
       // L'ancien enregistrement d'une suppression ne contient que l'id : on écoute les suppressions sans filtre
       ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, soon)
@@ -113,7 +172,12 @@ export function useCellar(householdId: string) {
     return () => { window.clearTimeout(timer.current); window.removeEventListener('online', soon); void supabase.removeChannel(ch) }
   }, [householdId, reload])
 
-  return { ...cellar, loading, offline, reload }
+  /** Retire tout de suite une bouteille de l'écran (sortie hors ligne). */
+  const hideBottle = useCallback((id: string) => {
+    setCellar((c) => ({ ...c, bottles: c.bottles.filter((b) => b.id !== id) }))
+  }, [])
+
+  return { ...cellar, householdId, loading, offline, reload, hideBottle }
 }
 
 // ---------- Casiers ----------
@@ -143,5 +207,126 @@ export async function deleteRack(rack: Rack) {
   const { error: e1 } = await supabase.from('cellar_bottles').update({ rack_id: null, slot_row: null, slot_col: null }).eq('rack_id', rack.id)
   if (e1) throw e1
   const { error } = await supabase.from('cellar_racks').delete().eq('id', rack.id)
+  if (error) throw error
+}
+
+/** Cases libres, casier par casier, de haut en bas et de gauche à droite. */
+export function freeSlots(racks: Rack[], bottles: Bottle[], preferRack?: string | null): Slot[] {
+  const taken = new Set(bottles.filter((b) => b.rack_id).map((b) => `${b.rack_id}:${b.slot_row}:${b.slot_col}`))
+  const ordered = preferRack ? [...racks.filter((r) => r.id === preferRack), ...racks.filter((r) => r.id !== preferRack)] : racks
+  const out: Slot[] = []
+  for (const r of ordered) {
+    for (let row = 0; row < r.rows; row++) {
+      for (let col = 0; col < r.cols; col++) if (!taken.has(`${r.id}:${row}:${col}`)) out.push({ rack_id: r.id, row, col })
+    }
+  }
+  return out
+}
+
+// ---------- Vins et bouteilles ----------
+
+const BUCKET = 'cellar-labels'
+
+export async function uploadLabel(householdId: string, folder: string, file: Blob): Promise<string> {
+  const blob = file instanceof File ? await shrinkImage(file, 1000, 0.8) : file
+  const path = `${householdId}/${folder}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
+  if (error) throw new Error(`Envoi de la photo impossible : ${error.message}`)
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+}
+
+/** Ajoute des bouteilles d'un vin (nouveau ou existant) dans les cases choisies, et note l'entrée. */
+export async function addBottles(opts: {
+  householdId: string
+  wineId?: string
+  fields?: WineFields
+  label?: Blob | null
+  slots: Slot[]
+  unplaced: number
+}): Promise<string> {
+  let wineId = opts.wineId
+  if (!wineId) {
+    const { data, error } = await supabase.from('cellar_wines').insert({ household_id: opts.householdId, ...opts.fields }).select('id').single()
+    if (error) throw error
+    wineId = data.id as string
+    if (opts.label) {
+      try {
+        const url = await uploadLabel(opts.householdId, wineId, opts.label)
+        await supabase.from('cellar_wines').update({ label_url: url }).eq('id', wineId)
+      } catch { /* la fiche reste valable sans photo */ }
+    }
+  }
+  const rows = [
+    ...opts.slots.map((s) => ({ household_id: opts.householdId, wine_id: wineId, rack_id: s.rack_id, slot_row: s.row, slot_col: s.col })),
+    ...Array.from({ length: opts.unplaced }, () => ({ household_id: opts.householdId, wine_id: wineId })),
+  ]
+  if (rows.length) {
+    const { error } = await supabase.from('cellar_bottles').insert(rows)
+    if (error) throw new Error(error.code === '23505' ? 'Une des cases vient d\'être prise : choisis-en une autre.' : error.message)
+    await supabase.from('cellar_movements').insert({ household_id: opts.householdId, wine_id: wineId, kind: 'in', quantity: rows.length })
+  }
+  try { if (opts.slots[0]) localStorage.setItem('cave.lastRack', opts.slots[0].rack_id) } catch { /* ignoré */ }
+  return wineId
+}
+
+export async function updateWine(id: string, fields: Partial<WineFields>) {
+  const { error } = await supabase.from('cellar_wines').update(fields).eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteWine(id: string) {
+  const { error } = await supabase.from('cellar_wines').delete().eq('id', id)
+  if (error) throw error
+}
+
+export async function moveBottle(id: string, slot: Slot | null) {
+  const { error } = await supabase.from('cellar_bottles')
+    .update(slot ? { rack_id: slot.rack_id, slot_row: slot.row, slot_col: slot.col } : { rack_id: null, slot_row: null, slot_col: null }).eq('id', id)
+  if (error) throw new Error(error.code === '23505' ? 'Cette case est déjà prise.' : error.message)
+}
+
+export async function setReserved(id: string, reservedFor: string | null) {
+  const { error } = await supabase.from('cellar_bottles').update({ reserved_for: reservedFor?.trim() || null }).eq('id', id)
+  if (error) throw error
+}
+
+export type OutResult = { movementId: string | null; queued: boolean }
+
+/** Sort une bouteille. Sans réseau, la sortie est mise en file et appliquée plus tard. */
+export async function takeOut(bottle: Bottle, reason: Reason, meal: { week_item_id: string | null; recipe_id: string | null; dish: string | null }): Promise<OutResult> {
+  const { data, error } = await supabase.rpc('cellar_take_out', {
+    p_bottle: bottle.id, p_reason: reason, p_week_item: meal.week_item_id, p_recipe: meal.recipe_id, p_dish: meal.dish,
+  })
+  if (!error) return { movementId: data as string, queued: false }
+  if (/introuvable/i.test(error.message)) throw new Error('Cette bouteille a déjà été sortie.')
+  if (navigator.onLine && !/fetch|network|Failed/i.test(error.message)) throw error
+  writeQueue([...readQueue(), { bottle_id: bottle.id, reason, ...meal }])
+  return { movementId: null, queued: true }
+}
+
+export async function undoTakeOut(movementId: string, b: Bottle) {
+  const { error } = await supabase.rpc('cellar_undo_out', {
+    p_movement: movementId, p_bottle: b.id, p_rack: b.rack_id, p_row: b.slot_row, p_col: b.slot_col, p_reserved: b.reserved_for,
+  })
+  if (error) throw error
+}
+
+export async function rateMovement(id: string, patch: Partial<Pick<Movement, 'rating' | 'favorite' | 'rebuy' | 'comment' | 'dish'>>) {
+  const { error } = await supabase.from('cellar_movements').update(patch).eq('id', id)
+  if (error) throw error
+}
+
+// ---------- Envies ----------
+
+export async function addWish(householdId: string, wish: Partial<Wish> & { name: string }) {
+  const { error } = await supabase.from('cellar_wishlist').insert({ household_id: householdId, ...wish })
+  if (error) throw error
+}
+export async function updateWish(id: string, patch: Partial<Wish>) {
+  const { error } = await supabase.from('cellar_wishlist').update(patch).eq('id', id)
+  if (error) throw error
+}
+export async function deleteWish(id: string) {
+  const { error } = await supabase.from('cellar_wishlist').delete().eq('id', id)
   if (error) throw error
 }
