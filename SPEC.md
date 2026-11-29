@@ -203,4 +203,4 @@ C'est terminé quand :
 | 10 Connecteur Claude | `list_cellar`, `add_bottles`, `remove_bottle`, `cellar_journal` dans le connecteur Recettes existant | Claude choisit lui-même le vin à partir de l'inventaire |
 | 11 Réglages | Casiers, thème auto/clair/sombre, export CSV et JSON | — |
 
-**Technique** : fonction Supabase `cellar` (scan, accords, cuisine, équilibre, invités) sur Claude Opus 5.5 (secret `CELLAR_MODEL` pour changer), migrations `…_cellar.sql` et `…_cellar_more.sql` (dépôt `recettes`). Mode démo local : `npm run dev` puis `/?demo`.
+**Technique** : fonction Supabase `cellar` (scan, accords, cuisine, équilibre, invités) sur Claude Haiku 5.5 (accords, cuisine, équilibre, invités ; secret `CELLAR_MODEL`) et Claude Sonnet 5.5 pour le scan d’étiquette (secret `CELLAR_SCAN_MODEL`), migrations `…_cellar.sql` et `…_cellar_more.sql` (dépôt `recettes`). Mode démo local : `npm run dev` puis `/?demo`.
