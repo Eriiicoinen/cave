@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import { Stars } from '../components/bits'
 import { useToast } from '../components/Toast'
+import { sendToShopping } from '../lib/ai'
 import { addWish, deleteWish, updateWish, wineTitle, type Wish, type WishSource } from '../lib/cellar'
 
 const SOURCE: Record<WishSource, string> = {
@@ -33,6 +34,17 @@ export default function Shopping() {
   async function toggle(w: Wish) { await updateWish(w.id, { done: !w.done }); await reload() }
   async function remove(w: Wish) { await deleteWish(w.id); await reload() }
 
+  const [sending, setSending] = useState(false)
+  async function toRecettes() {
+    setSending(true)
+    try {
+      const names = [...open.map((w) => w.name), ...rebuy.map((w) => `${wineTitle(w)}${w.producer ? ` (${w.producer})` : ''}`)]
+      const { added } = await sendToShopping(names)
+      show(`${added} vin${added > 1 ? 's' : ''} ajouté${added > 1 ? 's' : ''} à la liste de courses de Recettes.`)
+    } catch (e) { show((e as Error).message) }
+    setSending(false)
+  }
+
   async function share() {
     const lines = [
       ...open.map((w) => `• ${w.name}${w.why ? ` (${w.why})` : ''}`),
@@ -54,6 +66,7 @@ export default function Shopping() {
 
       <Link to="/scan?mode=magasin" className="btn primary big-btn"><Camera size={22} /> Mode « en magasin »</Link>
       <Link to="/explorer/equilibre" className="btn soft">⚖️ Que manque-t-il pour équilibrer ma cave ?</Link>
+      <Link to="/foire" className="btn soft">🏷️ Préparer la foire aux vins</Link>
 
       <form className="row" onSubmit={(e) => void add(e)}>
         <input className="grow" placeholder="Ajouter une envie : Chablis, crémant…" value={text} onChange={(e) => setText(e.target.value)} />
@@ -94,6 +107,9 @@ export default function Shopping() {
               </li>
             ))}
           </ul>
+        )}
+        {(open.length > 0 || rebuy.length > 0) && (
+          <button className="btn" disabled={sending} onClick={() => void toRecettes()}>🛒 Envoyer dans les courses de Recettes</button>
         )}
         {done.length > 0 && <button className="btn ghost small-btn" onClick={() => setShowDone(!showDone)}>{showDone ? 'Masquer' : `Voir les ${done.length} achetés`}</button>}
         {showDone && (

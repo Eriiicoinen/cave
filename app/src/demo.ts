@@ -45,6 +45,7 @@ export const DEMO: Cellar = {
     mv('m4', 'w6', 10, { rating: 3 }),
     { ...mv('m5', 'w1', 30), kind: 'in', reason: null, quantity: 3 },
   ],
+  plans: [{ id: 'p1', day: new Date().toLocaleDateString('en-CA'), meal: 'soir', wine_id: 'w2', week_item_id: null, dish: 'Saumon au four', why: null }],
   wishes: [
     { id: 'x1', name: 'Morgon Côte du Py', color: 'rouge', source: 'ailleurs', why: null, rating: 5, comment: 'Au resto', where_tasted: 'Chez Paul', label_url: null, wine_id: null, done: false, created_at: at(12) },
     { id: 'x2', name: 'Crémant d\'Alsace (×3)', color: 'bulles', source: 'équilibre', why: 'Pour les apéros', rating: null, comment: null, where_tasted: null, label_url: null, wine_id: null, done: false, created_at: at(3) },

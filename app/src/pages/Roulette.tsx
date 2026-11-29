@@ -23,10 +23,14 @@ export default function Roulette() {
   const [spinning, setSpinning] = useState(false)
   const [opening, setOpening] = useState(false)
   const timer = useRef<number | undefined>(undefined)
+  const motionAsked = useRef(false)
   const pool = wines.filter((w) => bottles.some((b) => b.wine_id === w.id && !b.reserved_for) && garde(w) !== 'garder' && (!color || w.color === color))
 
   const spin = () => {
     if (!pool.length || spinning) return
+    // iPhone : secouer pour relancer demande une autorisation, demandée au premier appui sur le bouton
+    const DM = window.DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> } | undefined
+    if (DM?.requestPermission && !motionAsked.current) { motionAsked.current = true; void DM.requestPermission().catch(() => {}) }
     setSpinning(true)
     let n = 0
     const tick = () => {

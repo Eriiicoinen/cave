@@ -187,20 +187,20 @@ C'est terminé quand :
 9. **5 casiers** ; taille réglable casier par casier dans Réglages.
 10. **Données** : tables `cellar_racks`, `cellar_wines`, `cellar_bottles` (une ligne par bouteille physique, avec sa case), `cellar_movements` (entrées, sorties, dégustation). Migration dans le dépôt `recettes`.
 
-## 11. État de la livraison (2026-11-29)
+## 11. État de la livraison (2026-11-29) : toutes les fonctionnalités
 
-| Épopée | Livré | Écarts / remarques |
-|---|---|---|
-| 1 Compte & synchro | Connexion partagée avec Recettes, temps réel, consultation hors ligne, **sorties hors ligne mises en file** | — |
-| 2 Entrées | Scan d'étiquette (Claude vision), fiche vérifiable avec champs « estimé », doublons, quantité, choix des cases, saisie manuelle, photo d'étiquette gardée | Mode rafale, multi-bouteilles, facture : non faits (P2, cave < 50) ; ajout via Claude : oui (connecteur) |
-| 3 Sorties | Par photo, liste, case du casier ; motif ; repas du jour proposé ; annuler ; dernière bouteille → à racheter ; note juste après | Rappel « le lendemain » : carte sur l'accueil pendant 7 jours (pas de notification push) |
-| 4 Cave | Liste (recherche, filtres, tris, pastille de garde), vue casiers (filtre qui estompe), fiche vin, déplacer, réserver, « à ranger » | — |
-| 5 Accords | « Ce soir » avec le menu Recettes, achat conseillé, « que cuisiner avec ce vin » (carnet + idées), rappels de service sur l'accueil, repas avec invités (+ réserver les bouteilles), **badge « ✓ Dans ta cave » dans Recettes** | Rappels : dans l'app, pas en push |
-| 6 Équilibre & achats | Tableau couleurs/autonomie, régions, horizons, alertes de saison, analyse du sommelier (cave + bu + menus), liste d'achats (envies, à racheter, équilibre, conseils), partage, mode « en magasin » | Pas de prix (décision) ; foire aux vins : non faite |
-| 7 Mémoire | Notes, coups de cœur (galerie + partage), journal, vins goûtés ailleurs | — |
-| 8 Garde | Pastilles, frise de garde avec embouteillages, « à boire en priorité » sur l'accueil | Alerte mensuelle push : non (affichage dans l'app) |
-| 9 Ludique | Roulette (pondérée, secouer = relancer sur Android), Tour de France, 12 badges, défi du mois, dégustation à l'aveugle, bilan de l'année | Classement du foyer : score personnel (utilisateur seul) |
-| 10 Connecteur Claude | `list_cellar`, `add_bottles`, `remove_bottle`, `cellar_journal` dans le connecteur Recettes existant | Claude choisit lui-même le vin à partir de l'inventaire |
-| 11 Réglages | Casiers, thème auto/clair/sombre, export CSV et JSON | — |
+| Épopée | Livré |
+|---|---|
+| 1 Compte & synchro | Connexion partagée avec Recettes, temps réel, consultation hors ligne, sorties hors ligne mises en file |
+| 2 Entrées | Scan d'étiquette, **contre-étiquette**, fiche avec champs « estimé », doublons, quantité, cases, saisie manuelle, photo gardée ; **Plusieurs / facture** : rafale, plusieurs bouteilles sur une photo, facture (une page par photo), liste à corriger puis rangement automatique ; ajout via Claude (connecteur) |
+| 3 Sorties | Photo, liste, case ; motif ; repas du jour ; annuler ; à racheter ; note juste après ; **notification le lendemain matin** (+ carte sur l'accueil) |
+| 4 Cave | Liste (recherche, filtres, tris, pastilles), casiers, fiche vin, déplacer, réserver, « à ranger » |
+| 5 Accords | « Ce soir » avec le menu, achat conseillé, accords validés prioritaires, « que cuisiner », **vins de la semaine** (une bouteille par repas + liste à remonter), **rappel de service par notification à 16 h**, invités (+ réservation), badge « ✓ Dans ta cave » dans Recettes |
+| 6 Équilibre & achats | Tableau, analyse du sommelier, liste d'achats, partage, **envoi dans les courses de Recettes**, mode « en magasin », **foire aux vins** (photos du catalogue ou liste collée) |
+| 7 Mémoire | Notes, coups de cœur (+ partage), journal, vins goûtés ailleurs |
+| 8 Garde | Pastilles, frise, priorité sur l'accueil, **notification le 1er du mois** |
+| 9 Ludique | Roulette (secouer pour relancer, iPhone compris), Tour de France, 12 badges, défi du mois, aveugle (score personnel, utilisateur seul), bilan de l'année |
+| 10 Connecteur Claude | `list_cellar`, `add_bottles`, `remove_bottle`, `cellar_journal` |
+| 11 Réglages | Casiers, **notifications**, thème, export CSV/JSON |
 
-**Technique** : fonction Supabase `cellar` (scan, accords, cuisine, équilibre, invités) sur Claude Haiku 5.5 pour tout (secrets `CELLAR_MODEL` et `CELLAR_SCAN_MODEL` pour changer, ex. Sonnet 5.5 pour le scan), migrations `…_cellar.sql` et `…_cellar_more.sql` (dépôt `recettes`). Mode démo local : `npm run dev` puis `/?demo`.
+**Technique** : fonction `cellar` (scan, scan_many, pair, cook, balance, event, week, to_shopping, catalog) sur Claude Haiku 5.5 (secrets `CELLAR_MODEL` / `CELLAR_SCAN_MODEL`) ; fonction `cellar-reminders` appelée par pg_cron (`cave-rappels-matin` 7 h UTC, `cave-rappels-soir` 15 h UTC) ; abonnements push séparés par app (`push_subscriptions.app`) ; migrations `…_cellar.sql`, `…_cellar_more.sql`, `…_cellar_push_plans.sql` (dépôt `recettes`). Mode démo local : `npm run dev` puis `/?demo`.

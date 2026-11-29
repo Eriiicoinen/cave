@@ -64,7 +64,9 @@ export type Wish = {
   wine_id: string | null; done: boolean; created_at: string
 }
 
-export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[]; movements: Movement[]; wishes: Wish[] }
+export type Plan = { id: string; day: string; meal: 'midi' | 'soir'; wine_id: string; week_item_id: string | null; dish: string | null; why: string | null }
+
+export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[]; movements: Movement[]; wishes: Wish[]; plans: Plan[] }
 
 export type Slot = { rack_id: string; row: number; col: number }
 
@@ -84,22 +86,26 @@ export function placeOf(b: Bottle, racks: Rack[]) {
   return rack && b.slot_row != null && b.slot_col != null ? `${rack.name} · ${slotLabel(b.slot_row, b.slot_col)}` : 'À ranger'
 }
 
-const EMPTY: Cellar = { racks: [], wines: [], bottles: [], movements: [], wishes: [] }
+const EMPTY: Cellar = { racks: [], wines: [], bottles: [], movements: [], wishes: [], plans: [] }
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 async function fetchCellar(householdId: string): Promise<Cellar> {
-  const [racks, wines, bottles, movements, wishes] = await Promise.all([
+  const yesterday = isoDay(new Date(Date.now() - 86400000))
+  const [racks, wines, bottles, movements, wishes, plans] = await Promise.all([
     supabase.from('cellar_racks').select('*').eq('household_id', householdId).order('position').order('created_at'),
     supabase.from('cellar_wines').select('*').eq('household_id', householdId),
     supabase.from('cellar_bottles').select('id, wine_id, rack_id, slot_row, slot_col, added_at, reserved_for').eq('household_id', householdId),
     supabase.from('cellar_movements').select('id, wine_id, kind, reason, quantity, at, week_item_id, recipe_id, dish, rating, favorite, rebuy, comment')
       .eq('household_id', householdId).order('at', { ascending: false }).limit(2000),
     supabase.from('cellar_wishlist').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
+    supabase.from('cellar_plans').select('id, day, meal, wine_id, week_item_id, dish, why').eq('household_id', householdId).gte('day', yesterday).order('day'),
   ])
-  const error = racks.error ?? wines.error ?? bottles.error ?? movements.error ?? wishes.error
+  const error = racks.error ?? wines.error ?? bottles.error ?? movements.error ?? wishes.error ?? plans.error
   if (error) throw error
   return {
     racks: racks.data as Rack[], wines: wines.data as Wine[], bottles: bottles.data as Bottle[],
-    movements: movements.data as Movement[], wishes: wishes.data as Wish[],
+    movements: movements.data as Movement[], wishes: wishes.data as Wish[], plans: plans.data as Plan[],
   }
 }
 
@@ -162,7 +168,7 @@ export function useCellar(householdId: string) {
     soon()
     const filter = `household_id=eq.${householdId}`
     const ch = supabase.channel(`cellar-${householdId}`)
-    for (const table of ['cellar_racks', 'cellar_wines', 'cellar_bottles', 'cellar_movements', 'cellar_wishlist']) {
+    for (const table of ['cellar_racks', 'cellar_wines', 'cellar_bottles', 'cellar_movements', 'cellar_wishlist', 'cellar_plans']) {
       ch.on('postgres_changes', { event: '*', schema: 'public', table, filter }, soon)
       // L'ancien enregistrement d'une suppression ne contient que l'id : on écoute les suppressions sans filtre
       ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, soon)
@@ -328,5 +334,16 @@ export async function updateWish(id: string, patch: Partial<Wish>) {
 }
 export async function deleteWish(id: string) {
   const { error } = await supabase.from('cellar_wishlist').delete().eq('id', id)
+  if (error) throw error
+}
+
+// ---------- Bouteilles prévues pour un repas (rappels de service) ----------
+
+export async function setPlan(householdId: string, p: Omit<Plan, 'id'>) {
+  const { error } = await supabase.from('cellar_plans').upsert({ household_id: householdId, ...p }, { onConflict: 'household_id,day,meal' })
+  if (error) throw error
+}
+export async function deletePlan(id: string) {
+  const { error } = await supabase.from('cellar_plans').delete().eq('id', id)
   if (error) throw error
 }

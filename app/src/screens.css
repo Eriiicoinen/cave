@@ -205,3 +205,17 @@ h2 svg { vertical-align: -2px; color: var(--gold); }
 }
 
 .page > .btn.back { align-self: flex-start; }
+
+/* Lot, semaine, foire */
+.batch-list { gap: 0; }
+.batch-item { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.batch-item:last-child { border-bottom: 0; }
+.batch-item .btn.icon { min-width: 36px; padding: 0 6px; }
+.week-plan { gap: 14px; }
+.week-plan li { display: flex; flex-direction: column; gap: 6px; }
+.week-plan select { width: 100%; }
+.pages { display: flex; gap: 8px; flex-wrap: wrap; }
+.page-thumb { position: relative; }
+.page-thumb img { width: 72px; height: 96px; object-fit: cover; border-radius: 8px; display: block; }
+.page-thumb .btn { position: absolute; top: 2px; right: 2px; min-height: 28px; min-width: 28px; padding: 0; background: var(--surface); }
+a.plain-link { display: block; color: inherit; text-decoration: none; }

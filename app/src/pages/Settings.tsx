@@ -1,11 +1,47 @@
 import { ChevronLeft, Pencil, Plus } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import RackGrid from '../components/RackGrid'
 import Sheet from '../components/Sheet'
 import { addRacks, deleteRack, placeOf, REASONS, updateRack, wineTitle, type Rack, type RackInput } from '../lib/cellar'
+import { disablePush, enablePush, pushState, testPush, type PushState } from '../lib/push'
 import { useSession } from '../lib/session'
+
+function NotificationsCard() {
+  const { household, session } = useSession()
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  useEffect(() => { void pushState().then(setState) }, [])
+  async function run(fn: () => Promise<void>, ok: string) {
+    setBusy(true)
+    setMsg('')
+    try { await fn(); setMsg(ok) } catch (e) { setMsg((e as Error).message) }
+    setState(await pushState())
+    setBusy(false)
+  }
+  if (!state || !household || !session) return null
+  return (
+    <section className="card stack">
+      <h2>Notifications</h2>
+      <p className="muted small" style={{ margin: 0 }}>
+        Le matin : « Alors, ce vin d'hier soir ? » et, le 1er du mois, les vins à boire vite. Vers 16 h : mettre au frais ou ouvrir à l'avance la bouteille prévue pour le soir.
+      </p>
+      {state === 'unsupported' && <p className="muted" style={{ margin: 0 }}>Ce navigateur ne gère pas les notifications.</p>}
+      {state === 'install-first' && <p className="muted" style={{ margin: 0 }}>Sur iPhone : ajoute d'abord Ma Cave à l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvre-la depuis l'icône.</p>}
+      {state === 'denied' && <p className="muted" style={{ margin: 0 }}>Notifications bloquées : autorise-les dans les réglages du téléphone pour cette app.</p>}
+      {state === 'off' && <button className="btn primary" disabled={busy} onClick={() => void run(() => enablePush(household.id, session.user.id), 'Notifications activées.')}>Activer les notifications</button>}
+      {state === 'on' && (
+        <div className="grid-2">
+          <button className="btn" disabled={busy} onClick={() => void run(testPush, 'Notification de test envoyée.')}>Tester</button>
+          <button className="btn ghost" disabled={busy} onClick={() => void run(disablePush, 'Notifications coupées.')}>Désactiver</button>
+        </div>
+      )}
+      {msg && <p className="muted small" style={{ margin: 0 }}>{msg}</p>}
+    </section>
+  )
+}
 import { RECETTES_URL, supabase } from '../lib/supabase'
 
 function Stepper({ label, value, set, min = 1, max = 30 }: { label: string; value: number; set: (n: number) => void; min?: number; max?: number }) {
@@ -219,6 +255,7 @@ export default function Settings() {
         </section>
       )}
 
+      <NotificationsCard />
       <ThemeCard />
       <ExportCard />
 

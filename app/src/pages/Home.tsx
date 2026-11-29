@@ -1,4 +1,4 @@
-import { Camera, Dices, LogOut, Settings as Gear, ShoppingBasket, Sparkles, Users } from 'lucide-react'
+import { CalendarDays, Camera, Dices, LogOut, Settings as Gear, ShoppingBasket, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
@@ -7,7 +7,7 @@ import Sheet from '../components/Sheet'
 import TakeOutSheet, { RateForm } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import { cached, pairWine, remember, type PairResult } from '../lib/ai'
-import { addWish, COLOR_ORDER, COLORS, placeOf, wineTitle, type Movement, type Wine, type WineColor } from '../lib/cellar'
+import { addWish, COLOR_ORDER, COLORS, placeOf, setPlan, wineTitle, type Movement, type Wine, type WineColor } from '../lib/cellar'
 import { monthChallenge } from '../lib/fun'
 import { garde, urgency } from '../lib/garde'
 import { mealsOn, todayISO, type Meal } from '../lib/menu'
@@ -35,7 +35,7 @@ function serviceReminder(w: Wine) {
 
 export default function Home() {
   const { me } = useSession()
-  const { racks, wines, bottles, movements, householdId, loading, offline } = useCave()
+  const { racks, wines, bottles, movements, plans, householdId, loading, offline, reload } = useCave()
   const show = useToast()
   const wineById = useMemo(() => new Map(wines.map((w) => [w.id, w])), [wines])
   const stock = useMemo(() => wines.filter((w) => bottles.some((b) => b.wine_id === w.id)), [wines, bottles])
@@ -49,7 +49,6 @@ export default function Home() {
   const [pairError, setPairError] = useState('')
   const [opening, setOpening] = useState<{ wine: Wine; meal: Meal | null } | null>(null)
   const today = todayISO()
-  const [tonight, setTonight] = useState(() => load<{ day: string; wine_id: string }>('cave.tonight'))
 
   useEffect(() => {
     mealsOn(householdId).then((m) => {
@@ -74,11 +73,12 @@ export default function Home() {
     setPairBusy(false)
   }
 
-  function choose(w: Wine) {
-    const t = { day: today, wine_id: w.id }
-    store('cave.tonight', t)
-    setTonight(t)
-    show('Noté pour ce soir. Je te rappelle le service ici.')
+  function choose(w: Wine, silent = false) {
+    const m = meal?.meal ?? 'soir'
+    void setPlan(householdId, { day: today, meal: m, wine_id: w.id, week_item_id: meal?.id ?? null, dish: meal?.label ?? (freeDish.trim() || null), why: null })
+      .then(reload)
+      .then(() => { if (!silent) show(`Prévu pour ${m === 'midi' ? 'ce midi' : 'ce soir'}. Je te rappelle le service.`) })
+      .catch((e: Error) => show(e.message))
   }
 
   // ----- À noter
@@ -97,8 +97,7 @@ export default function Home() {
   const slots = racks.reduce((n, r) => n + r.rows * r.cols, 0)
   const priority = stock.filter((w) => ['passe', 'vite'].includes(garde(w))).sort((a, b) => urgency(a) - urgency(b)).slice(0, 3)
   const challenge = monthChallenge(movements, wines)
-  const tonightWine = tonight?.day === today ? wineById.get(tonight.wine_id) : undefined
-  const tonightStill = tonightWine && bottles.some((b) => b.wine_id === tonightWine.id)
+  const todayPlans = plans.filter((p) => p.day === today).map((p) => wineById.get(p.wine_id)).filter((w): w is Wine => !!w && bottles.some((b) => b.wine_id === w.id))
 
   return (
     <div className="page">
@@ -140,11 +139,11 @@ export default function Home() {
         <Link to="/scan?mode=ajout" className="quick-btn main"><Camera size={24} /><span>Ajouter</span></Link>
         <Link to="/scan?mode=sortie" className="quick-btn"><LogOut size={22} /><span>Sortir</span></Link>
         <Link to="/roulette" className="quick-btn"><Dices size={22} /><span>On ouvre quoi ?</span></Link>
-        <Link to="/occasion" className="quick-btn"><Users size={22} /><span>Invités</span></Link>
+        <Link to="/semaine" className="quick-btn"><CalendarDays size={22} /><span>Semaine</span></Link>
         <Link to="/scan?mode=magasin" className="quick-btn"><ShoppingBasket size={22} /><span>En magasin</span></Link>
       </div>
 
-      {tonightStill && tonightWine && <p className="tip card">{serviceReminder(tonightWine)}</p>}
+      {todayPlans.map((w) => <Link key={w.id} to={`/vin/${w.id}`} className="tip card plain-link">{serviceReminder(w)}</Link>)}
 
       {toRate && wineById.get(toRate.wine_id) && (
         <section className="card stack rate-card">
@@ -196,7 +195,7 @@ export default function Home() {
                     </div>
                     <p className="small" style={{ margin: '6px 0' }}>{p.why}</p>
                     <div className="row">
-                      <button className="btn primary small-btn" onClick={() => { choose(w); setOpening({ wine: w, meal }) }}>Je l'ouvre</button>
+                      <button className="btn primary small-btn" onClick={() => { choose(w, true); setOpening({ wine: w, meal }) }}>Je l'ouvre</button>
                       <button className="btn ghost small-btn" onClick={() => choose(w)}>Pour ce soir</button>
                     </div>
                   </li>

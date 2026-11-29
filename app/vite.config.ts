@@ -32,6 +32,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: `${base}index.html`,
+        // Réception des notifications (rappels Ma Cave)
+        importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico}', '**/fraunces-latin-*.woff2'],
       },
     }),

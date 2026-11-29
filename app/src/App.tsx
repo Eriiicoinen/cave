@@ -23,6 +23,8 @@ const Roulette = lazy(() => import('./pages/Roulette'))
 const Occasion = lazy(() => import('./pages/Occasion'))
 const Shopping = lazy(() => import('./pages/Shopping'))
 const Settings = lazy(() => import('./pages/Settings'))
+const WeekWines = lazy(() => import('./pages/WeekWines'))
+const Foire = lazy(() => import('./pages/Foire'))
 
 type CellarCtx = ReturnType<typeof useCellar>
 const CellarContext = createContext<CellarCtx | null>(null)
@@ -99,6 +101,8 @@ function CaveLayout({ cellar }: { cellar: CellarCtx }) {
               <Route path="/explorer/aveugle" element={<Blind />} />
               <Route path="/roulette" element={<Roulette />} />
               <Route path="/occasion" element={<Occasion />} />
+              <Route path="/semaine" element={<WeekWines />} />
+              <Route path="/foire" element={<Foire />} />
               <Route path="/achats" element={<Shopping />} />
               <Route path="/reglages" element={<Settings />} />
               <Route path="*" element={<Navigate to="/accueil" replace />} />

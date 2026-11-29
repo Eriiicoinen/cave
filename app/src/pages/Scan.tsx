@@ -1,4 +1,5 @@
 import { Keyboard, List } from 'lucide-react'
+import Batch from '../components/Batch'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCave } from '../App'
@@ -14,9 +15,10 @@ import { gardeText } from '../lib/garde'
 import { haptic } from '../lib/haptics'
 import { candidates, findSame } from '../lib/match'
 
-type Mode = 'ajout' | 'sortie' | 'magasin' | 'ailleurs'
+type Mode = 'ajout' | 'lot' | 'sortie' | 'magasin' | 'ailleurs'
 const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: 'ajout', label: 'Ajouter', hint: 'Photographie l\'étiquette : je reconnais le vin, tu choisis sa case.' },
+  { value: 'lot', label: 'Plusieurs / facture', hint: '' },
   { value: 'sortie', label: 'Sortir', hint: 'Photographie l\'étiquette de la bouteille que tu prends.' },
   { value: 'magasin', label: 'En magasin', hint: 'Au rayon ou chez le caviste : je te dis si tu l\'as déjà, si tu l\'as aimé, et s\'il manque à ta cave.' },
   { value: 'ailleurs', label: 'Goûté ailleurs', hint: 'Au restaurant ou chez des amis : garde-le dans ton journal et tes envies.' },
@@ -52,7 +54,9 @@ export default function Scan() {
       <h1>Scanner</h1>
       <Chips options={MODES.map((m) => ({ value: m.value, label: m.label }))} value={mode} onChange={setMode} />
 
-      {step.kind === 'idle' && (
+      {mode === 'lot' && <Batch />}
+
+      {mode !== 'lot' && step.kind === 'idle' && (
         <section className="card stack scan-card">
           <p className="muted" style={{ margin: 0 }}>{info.hint}</p>
           <CameraButton onFile={(f) => void onPhoto(f)}>Prendre la photo</CameraButton>
@@ -104,6 +108,33 @@ function AddReview({ draft, image, preview, onReset }: { draft: WineFields; imag
   const [error, setError] = useState('')
   const wineMap = useMemo(() => new Map(wines.map((w) => [w.id, w])), [wines])
   const existing = same && useExisting ? same : undefined
+  const [backBusy, setBackBusy] = useState(false)
+  const [backDone, setBackDone] = useState(false)
+
+  /** Contre-étiquette : relit les deux photos et complète les champs encore vides ou estimés (les corrections faites à la main restent). */
+  async function readBack(file: File) {
+    if (!image) return
+    setBackBusy(true)
+    setError('')
+    try {
+      const { wine } = await scanLabel(image, file)
+      setFields((cur) => {
+        const next = { ...cur }
+        const keys = Object.keys(EMPTY_WINE) as (keyof WineFields)[]
+        for (const k of keys) {
+          if (k === 'estimated') continue
+          const v = cur[k]
+          const empty = v == null || (Array.isArray(v) && v.length === 0)
+          if (empty || cur.estimated.includes(k)) (next as Record<string, unknown>)[k] = wine[k] ?? v
+        }
+        next.estimated = cur.estimated.filter((k) => wine.estimated.includes(k))
+        return next
+      })
+      setBackDone(true)
+      haptic()
+    } catch (e) { setError((e as Error).message) }
+    setBackBusy(false)
+  }
 
   const changeQty = (n: number) => {
     const q = Math.max(1, Math.min(24, n))
@@ -143,6 +174,9 @@ function AddReview({ draft, image, preview, onReset }: { draft: WineFields; imag
         <section className="card stack">
           <h2>Le vin</h2>
           {fields.estimated.length > 0 && <p className="muted small" style={{ margin: 0 }}>Les champs « estimé » viennent de Claude, pas de l'étiquette : corrige-les si besoin.</p>}
+          {image && (backBusy ? <Spinner text="Je lis la contre-étiquette…" /> : (
+            <CameraButton className="btn soft" onFile={(f) => void readBack(f)}>{backDone ? 'Reprendre la contre-étiquette' : 'Ajouter la contre-étiquette (cépages, degré…)'}</CameraButton>
+          ))}
           <WineForm value={fields} onChange={setFields} />
         </section>
       )}

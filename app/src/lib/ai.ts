@@ -19,13 +19,43 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 
 export type ScannedWine = WineFields & { readable: boolean }
 
-/** Photo d'étiquette → fiche du vin. Renvoie aussi l'image réduite (pour la garder en photo d'étiquette). */
-export async function scanLabel(file: File): Promise<{ wine: ScannedWine; image: Blob }> {
-  let image: Blob
-  try { image = await shrinkImage(file, 1600, 0.85) } catch { throw new Error('Photo illisible : essaie en JPEG ou PNG.') }
-  const data = await blobToBase64(image)
-  const { wine } = await call<{ wine: ScannedWine }>({ action: 'scan', image: { media_type: 'image/jpeg', data } })
+async function prepare(file: File | Blob, side = 1600): Promise<Blob> {
+  try { return file instanceof File ? await shrinkImage(file, side, 0.85) : file } catch { throw new Error('Photo illisible : essaie en JPEG ou PNG.') }
+}
+const asImage = async (b: Blob) => ({ media_type: 'image/jpeg', data: await blobToBase64(b) })
+
+/** Photo d'étiquette (+ contre-étiquette éventuelle) → fiche du vin. Renvoie aussi l'image réduite de l'étiquette. */
+export async function scanLabel(file: File | Blob, back?: File | Blob): Promise<{ wine: ScannedWine; image: Blob }> {
+  const image = await prepare(file)
+  const images = [await asImage(image)]
+  if (back) images.push(await asImage(await prepare(back)))
+  const { wine } = await call<{ wine: ScannedWine }>({ action: 'scan', images })
   return { wine, image }
+}
+
+export type ScannedItem = WineFields & { quantity: number }
+/** Plusieurs vins sur une photo, ou une facture (une page par appel). */
+export async function scanMany(file: File, kind: 'photo' | 'facture') {
+  const image = await prepare(file, kind === 'facture' ? 2000 : 1800)
+  return call<{ items: ScannedItem[] }>({ action: 'scan_many', kind, images: [await asImage(image)] })
+}
+
+export type WeekResult = {
+  plan: { week_item_id: string; wine_id: string | null; why: string; day: string; meal: 'midi' | 'soir'; dish: string }[]
+  tip: string | null
+}
+export const planWeek = () => call<WeekResult>({ action: 'week' })
+
+/** Ajoute des vins à la liste de courses de Recettes (période en cours). */
+export const sendToShopping = (items: string[]) => call<{ added: number }>({ action: 'to_shopping', items })
+
+export type CatalogResult = {
+  summary: string
+  picks: { name: string; color: WineColor; quantity: number; priority: number; why: string }[]
+}
+export async function readCatalog(files: File[], text: string) {
+  const images = await Promise.all(files.slice(0, 4).map(async (f) => asImage(await prepare(f, 2000))))
+  return call<CatalogResult>({ action: 'catalog', images, text })
 }
 
 export type PairResult = {

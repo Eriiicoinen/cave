@@ -22,6 +22,8 @@ export default function Explore() {
     { to: '/explorer/garde', emoji: '⏳', title: 'Frise de garde', sub: urgent ? `${urgent} vin${urgent > 1 ? 's' : ''} à boire vite` : 'Quand ouvrir chaque bouteille' },
     { to: '/explorer/equilibre', emoji: '⚖️', title: 'Équilibre de la cave', sub: 'Ce que tu as, ce que tu bois, ce qui manque' },
     { to: '/explorer/tour-de-france', emoji: '🗺️', title: 'Tour de France & badges', sub: `${tasted.size}/${REGIONS.length} régions · ${earned} badge${earned > 1 ? 's' : ''}` },
+    { to: '/semaine', emoji: '📅', title: 'Vins de la semaine', sub: 'Une bouteille par repas du menu' },
+    { to: '/foire', emoji: '🏷️', title: 'Foire aux vins', sub: 'Les bonnes affaires pour ta cave' },
     { to: '/roulette', emoji: '🎲', title: 'Qu\'est-ce qu\'on ouvre ?', sub: 'La roulette de la cave' },
     { to: '/explorer/aveugle', emoji: '🙈', title: 'Dégustation à l\'aveugle', sub: 'Devine la région, le cépage, le millésime' },
     { to: '/occasion', emoji: '🥂', title: 'Repas avec invités', sub: 'Les vins de l\'apéritif au dessert' },
