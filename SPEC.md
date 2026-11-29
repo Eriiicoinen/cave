@@ -1,6 +1,6 @@
 # Ma Cave : spécification produit
 
-> Statut (2026-11-29) : **v0.1** : décisions de base prises (§9), prêt pour le M0.
+> Statut (2026-11-29) : **M0 terminé** (socle en ligne, casiers). Prochaine étape : M1, le scan d'étiquette.
 > App sœur de **Recettes & Menus** (https://eriiicoinen.github.io/recettes/), avec laquelle elle partage le foyer, les comptes et le connecteur Claude.
 
 ## 1. Objectif
@@ -180,11 +180,9 @@ C'est terminé quand :
 2. **Taille** : moins de 50 bouteilles. Le scan une par une suffit ; le mode rafale et les imports groupés passent en P2.
 3. **Rangement** : casiers avec positions (grille). L'emplacement fait partie du MVP.
 4. **Après le MVP, tout intéresse** : équilibre et achats, garde/apogée, ludique, connecteur Claude (ordre ci-dessus).
-
-## 10. Questions encore ouvertes
-
-1. **Casiers** : combien, et quelle taille de grille (ex. 2 casiers de 6×4) ?
-2. **Utilisateurs** : tout le foyer, comme pour Recettes ?
-3. **Prix** : suivre le prix d'achat et la valeur de la cave ?
-4. **Hors vin** : spiritueux, bières, cidres aussi ?
-5. **Nom de l'app** : « Ma Cave » ? « Cave & Accords » ? autre ?
+5. **Utilisateur** : moi seul (le foyer Recettes sert juste de conteneur, pas d'écran de partage).
+6. **Pas de prix** : ni prix d'achat ni valeur de la cave (on retire 6.1 « gamme de prix », 11.3 « valeur »).
+7. **Vin uniquement** : pas de spiritueux, bières ni cidres en stock (un cidre peut rester une *suggestion* d'accord).
+8. **Nom** : Ma Cave. Adresse : https://eriiicoinen.github.io/cave/
+9. **5 casiers** ; taille réglable casier par casier dans Réglages.
+10. **Données** : tables `cellar_racks`, `cellar_wines`, `cellar_bottles` (une ligne par bouteille physique, avec sa case), `cellar_movements` (entrées, sorties, dégustation). Migration dans le dépôt `recettes`.
