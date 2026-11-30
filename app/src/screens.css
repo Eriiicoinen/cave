@@ -10,6 +10,10 @@
   flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); font-size: .9rem; font-weight: 500; cursor: pointer; white-space: nowrap; color: inherit;
 }
+/* Dans une rangée qui passe à la ligne, une pastille longue (nom de plat) doit
+   rester dans sa carte : elle rétrécit et son texte passe à la ligne. */
+.chips.wrap { min-width: 0; }
+.chips.wrap .chip { flex: 0 1 auto; max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; padding-block: 6px; }
 select.chip { padding-right: 28px; min-height: 38px; }
 .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .chip.heart.on { color: #d0304f; border-color: #d0304f; }

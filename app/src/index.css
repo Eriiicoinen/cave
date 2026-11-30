@@ -67,7 +67,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 svg.lucide { flex: none; }
 a { color: var(--accent); }
 
-.app { min-height: 100dvh; }
+/* Filet de sécurité : un élément trop large ne doit jamais élargir la page
+   (sur mobile, le navigateur dézoomerait toute la mise en page). */
+.app { min-height: 100dvh; overflow-x: clip; }
 .content { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
 .page { display: flex; flex-direction: column; gap: 16px; }
 .center-page {
