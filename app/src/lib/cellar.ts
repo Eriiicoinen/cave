@@ -41,6 +41,17 @@ export type WineFields = {
   estimated: string[]
 }
 
+/** Colonnes réelles de cellar_wines : tout autre champ (ex. `readable` renvoyé par le scan) ferait échouer l'écriture. */
+const WINE_KEYS: (keyof WineFields)[] = [
+  'producer', 'cuvee', 'appellation', 'region', 'country', 'color', 'vintage', 'grapes', 'abv', 'volume_cl',
+  'drink_from', 'peak_from', 'peak_until', 'drink_until', 'serving_temp', 'decant_minutes', 'profile', 'pairings', 'notes', 'estimated',
+]
+function pickWine(fields: Partial<WineFields> | undefined): Partial<WineFields> {
+  const out: Record<string, unknown> = {}
+  for (const k of WINE_KEYS) if (fields && fields[k] !== undefined) out[k] = fields[k]
+  return out as Partial<WineFields>
+}
+
 export type Wine = WineFields & { id: string; household_id: string; label_url: string | null; created_at: string }
 
 export type Bottle = {
@@ -252,7 +263,7 @@ export async function addBottles(opts: {
 }): Promise<string> {
   let wineId = opts.wineId
   if (!wineId) {
-    const { data, error } = await supabase.from('cellar_wines').insert({ household_id: opts.householdId, ...opts.fields }).select('id').single()
+    const { data, error } = await supabase.from('cellar_wines').insert({ household_id: opts.householdId, ...pickWine(opts.fields) }).select('id').single()
     if (error) throw error
     wineId = data.id as string
     if (opts.label) {
@@ -276,7 +287,7 @@ export async function addBottles(opts: {
 }
 
 export async function updateWine(id: string, fields: Partial<WineFields>) {
-  const { error } = await supabase.from('cellar_wines').update(fields).eq('id', id)
+  const { error } = await supabase.from('cellar_wines').update(pickWine(fields)).eq('id', id)
   if (error) throw error
 }
 
