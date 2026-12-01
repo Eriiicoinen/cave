@@ -180,22 +180,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .c-bulles { background: var(--w-bulles); box-shadow: inset 0 0 0 2px var(--gold); }
 .c-doux { background: var(--w-doux); }
 .c-autre { background: var(--w-autre); }
+/* Étagère : bouteilles estompées quand un filtre est actif */
+.plain li.dim { opacity: .3; }
 
-/* Casier vu de face : une capsule par case */
-.rack { display: grid; gap: 6px; align-items: center; }
-.rack-head { font-size: .72rem; font-weight: 700; color: var(--muted); text-align: center; }
-.cap {
-  aspect-ratio: 1; width: 100%; max-width: 44px; justify-self: center; border-radius: 50%; padding: 0;
-  border: 1.5px dashed var(--border); cursor: pointer;
-}
-.cap:not(.full) { background: transparent; }
-.cap:disabled { cursor: default; }
-.cap.full { border: 0; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18), var(--shadow); }
-.cap.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
-.mini-racks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-.mini-rack { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
-.rack.mini { gap: 3px; }
-.rack.mini .cap { border-width: 1px; }
 
 /* Liste des vins */
 .wine-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

@@ -2,9 +2,8 @@ import { ChevronLeft, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
-import RackGrid from '../components/RackGrid'
 import Sheet from '../components/Sheet'
-import { addRacks, deleteRack, placeOf, REASONS, updateRack, wineTitle, type Rack, type RackInput } from '../lib/cellar'
+import { addShelves, deleteShelf, placeOf, REASONS, renameShelf, wineTitle, type Rack } from '../lib/cellar'
 import { disablePush, enablePush, pushState, testPush, type PushState } from '../lib/push'
 import { useSession } from '../lib/session'
 
@@ -57,13 +56,9 @@ function Stepper({ label, value, set, min = 1, max = 30 }: { label: string; valu
   )
 }
 
-const preview = (r: RackInput): Rack => ({ id: 'preview', household_id: '', position: 0, ...r })
-
-/** Premier lancement : N casiers identiques d'un coup, ajustables ensuite un par un. */
+/** Premier lancement : on dit juste combien d'étagères on a. */
 function QuickSetup({ householdId, onDone }: { householdId: string; onDone: () => Promise<void> }) {
   const [count, setCount] = useState(5)
-  const [rows, setRows] = useState(4)
-  const [cols, setCols] = useState(6)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -72,7 +67,7 @@ function QuickSetup({ householdId, onDone }: { householdId: string; onDone: () =
     setBusy(true)
     setError('')
     try {
-      await addRacks(householdId, Array.from({ length: count }, (_, i) => ({ name: `Casier ${i + 1}`, rows, cols })), 0)
+      await addShelves(householdId, [], count)
       await onDone()
     } catch (err) {
       setError((err as Error).message)
@@ -82,47 +77,26 @@ function QuickSetup({ householdId, onDone }: { householdId: string; onDone: () =
 
   return (
     <form className="card stack" onSubmit={submit}>
-      <h2>Mes casiers</h2>
+      <h2>Mes étagères</h2>
       <p className="muted" style={{ margin: 0 }}>
-        Un casier = un meuble ou une étagère à bouteilles. Chaque case accueille une bouteille.
+        Combien d'étagères à bouteilles as-tu ? À chaque ajout, tu diras sur laquelle tu ranges la bouteille.
       </p>
-      <Stepper label="Combien de casiers ?" value={count} set={setCount} max={12} />
-      <div className="stack" style={{ gap: 6 }}>
-        <span style={{ fontWeight: 600 }}>Taille de chaque casier</span>
-        <div className="grid-2">
-          <Stepper label="Rangées ↕" value={rows} set={setRows} />
-          <Stepper label="Colonnes ↔" value={cols} set={setCols} />
-        </div>
-        <small className="muted">Rangées de haut en bas (A, B, C…), colonnes de gauche à droite (1, 2, 3…). La case « B3 » = 2e rangée, 3e colonne.</small>
-      </div>
-      <p className="muted small" style={{ margin: 0 }}>
-        Aperçu : {count} casier{count > 1 ? 's' : ''} de {rows * cols} cases = <strong>{count * rows * cols} bouteilles</strong> au maximum.
-        S'ils ne sont pas tous pareils, tu ajusteras chacun ensuite.
-      </p>
-      <div className="mini-racks">
-        {Array.from({ length: count }, (_, i) => (
-          <div key={i} className="mini-rack">
-            <span className="small muted">Casier {i + 1}</span>
-            <RackGrid rack={preview({ name: '', rows, cols })} mini />
-          </div>
-        ))}
-      </div>
-      <button className="btn primary" disabled={busy}>{busy ? '…' : `Créer ${count} casier${count > 1 ? 's' : ''}`}</button>
+      <Stepper label="Nombre d'étagères" value={count} set={setCount} max={30} />
+      <p className="muted small" style={{ margin: 0 }}>Elles s'appelleront « Étagère 1 », « Étagère 2 »… Tu pourras les renommer (« Haut », « Rouges de garde »…).</p>
+      <button className="btn primary" disabled={busy}>{busy ? '…' : `Créer ${count} étagère${count > 1 ? 's' : ''}`}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   )
 }
 
-function RackSheet({ rack, onClose, onSave, onDelete, used }: {
-  rack: Rack | null
-  onClose: () => void
-  onSave: (r: RackInput) => Promise<void>
-  onDelete?: () => Promise<void>
+function ShelfSheet({ rack, used, onClose, onRename, onDelete }: {
+  rack: Rack
   used: number
+  onClose: () => void
+  onRename: (name: string) => Promise<void>
+  onDelete: () => Promise<void>
 }) {
-  const [name, setName] = useState(rack?.name ?? '')
-  const [rows, setRows] = useState(rack?.rows ?? 4)
-  const [cols, setCols] = useState(rack?.cols ?? 6)
+  const [name, setName] = useState(rack.name)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -133,27 +107,20 @@ function RackSheet({ rack, onClose, onSave, onDelete, used }: {
   }
 
   return (
-    <Sheet title={rack ? 'Modifier le casier' : 'Nouveau casier'} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); void run(() => onSave({ name: name.trim() || 'Casier', rows, cols })) }}>
+    <Sheet title="Modifier l'étagère" onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); void run(() => onRename(name.trim() || rack.name)) }}>
         <label className="field">
           <span>Nom</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Casier du haut, Rouges de garde…" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Étagère du haut, Rouges de garde…" />
         </label>
-        <div className="grid-2">
-          <Stepper label="Rangées ↕" value={rows} set={setRows} />
-          <Stepper label="Colonnes ↔" value={cols} set={setCols} />
-        </div>
-        <RackGrid rack={preview({ name, rows, cols })} />
         <button className="btn primary" disabled={busy}>Enregistrer</button>
-        {onDelete && (
-          <button type="button" className="btn ghost danger" disabled={busy}
-            onClick={() => {
-              const msg = used ? `Supprimer ce casier ? Ses ${used} bouteille(s) resteront en cave, « à ranger ».` : 'Supprimer ce casier ?'
-              if (window.confirm(msg)) void run(onDelete)
-            }}>
-            Supprimer le casier
-          </button>
-        )}
+        <button type="button" className="btn ghost danger" disabled={busy}
+          onClick={() => {
+            const msg = used ? `Supprimer cette étagère ? Ses ${used} bouteille(s) resteront en cave, « à ranger ».` : 'Supprimer cette étagère ?'
+            if (window.confirm(msg)) void run(onDelete)
+          }}>
+          Supprimer l'étagère
+        </button>
         {error && <p className="error" role="alert">{error}</p>}
       </form>
     </Sheet>
@@ -225,7 +192,8 @@ function ExportCard() {
 export default function Settings() {
   const { household, session } = useSession()
   const { racks, bottles, loading, reload } = useCave()
-  const [editing, setEditing] = useState<Rack | 'new' | null>(null)
+  const [editing, setEditing] = useState<Rack | null>(null)
+  const [adding, setAdding] = useState(false)
   if (!household) return null
 
   return (
@@ -237,21 +205,27 @@ export default function Settings() {
 
       {!loading && racks.length === 0 ? <QuickSetup householdId={household.id} onDone={reload} /> : (
         <section className="card stack">
-          <h2>Mes casiers</h2>
+          <div className="row between">
+            <h2>Mes étagères</h2>
+            <span className="muted small">{racks.length}</span>
+          </div>
           <ul className="plain rack-rows">
             {racks.map((r) => (
               <li key={r.id}>
                 <button className="rack-row" onClick={() => setEditing(r)}>
                   <span className="grow">
                     <strong>{r.name}</strong>
-                    <span className="muted small"> · {r.rows} × {r.cols} · {bottles.filter((b) => b.rack_id === r.id).length} bouteille(s)</span>
+                    <span className="muted small"> · {bottles.filter((b) => b.rack_id === r.id).length} bouteille(s)</span>
                   </span>
                   <Pencil size={18} />
                 </button>
               </li>
             ))}
           </ul>
-          <button className="btn soft" onClick={() => setEditing('new')}><Plus size={20} /> Ajouter un casier</button>
+          <button className="btn soft" disabled={adding} onClick={() => {
+            setAdding(true)
+            void addShelves(household.id, racks, 1).then(reload).catch((e: Error) => window.alert(e.message)).finally(() => setAdding(false))
+          }}><Plus size={20} /> Ajouter une étagère</button>
         </section>
       )}
 
@@ -268,16 +242,12 @@ export default function Settings() {
       </section>
 
       {editing && (
-        <RackSheet
-          rack={editing === 'new' ? null : editing}
-          used={editing === 'new' ? 0 : bottles.filter((b) => b.rack_id === editing.id).length}
+        <ShelfSheet
+          rack={editing}
+          used={bottles.filter((b) => b.rack_id === editing.id).length}
           onClose={() => setEditing(null)}
-          onSave={async (input) => {
-            if (editing === 'new') await addRacks(household.id, [input], (racks.at(-1)?.position ?? -1) + 1)
-            else await updateRack(editing, input, bottles)
-            await reload()
-          }}
-          onDelete={editing === 'new' ? undefined : async () => { await deleteRack(editing); await reload() }}
+          onRename={async (name) => { await renameShelf(editing, name); await reload() }}
+          onDelete={async () => { await deleteShelf(editing); await reload() }}
         />
       )}
     </div>

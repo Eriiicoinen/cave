@@ -3,14 +3,13 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCave } from '../App'
 import { GardePill, WineThumb } from '../components/bits'
-import RackGrid from '../components/RackGrid'
 import Sheet from '../components/Sheet'
 import TakeOutSheet from '../components/TakeOut'
-import { COLOR_ORDER, COLORS, placeOf, slotLabel, wineTitle, type Bottle, type Wine, type WineColor } from '../lib/cellar'
+import { COLOR_ORDER, COLORS, placeOf, wineTitle, type Bottle, type Wine, type WineColor } from '../lib/cellar'
 import { garde, gardeText, urgency } from '../lib/garde'
 import { matchesQuery } from '../lib/match'
 
-type View = 'liste' | 'casiers'
+type View = 'liste' | 'etageres'
 type Sort = 'urgence' | 'nom' | 'region' | 'millesime' | 'recent'
 type Filter = WineColor | 'boire' | 'coeur' | 'reserve' | null
 
@@ -32,7 +31,7 @@ function save(key: string, v: string) {
 export default function CellarPage() {
   const { racks, wines, bottles, movements } = useCave()
   const navigate = useNavigate()
-  const [view, setView] = useState<View>(() => load('cave.view', 'casiers'))
+  const [view, setView] = useState<View>(() => (load<string>('cave.view', 'etageres') === 'liste' ? 'liste' : 'etageres'))
   const [sort, setSort] = useState<Sort>(() => load('cave.sort', 'urgence'))
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>(null)
@@ -73,7 +72,19 @@ export default function CellarPage() {
   })
   const filtering = !!q || !!filter
   const lit = filtering ? new Set(bottles.filter((b) => { const w = wineById.get(b.wine_id); return w && visibleWine(w) }).map((b) => b.id)) : null
-  const unplaced = bottles.filter((b) => !b.rack_id)
+  const unplaced = bottles.filter((b) => !b.rack_id || !racks.some((r) => r.id === b.rack_id))
+  /** Bouteilles d'une étagère regroupées par vin, dans l'ordre alphabétique. */
+  const byWine = (bs: Bottle[]) => {
+    const g = new Map<string, { wine: Wine; bottles: Bottle[] }>()
+    for (const b of bs) {
+      const wine = wineById.get(b.wine_id)
+      if (!wine) continue
+      const e = g.get(wine.id) ?? { wine, bottles: [] }
+      e.bottles.push(b)
+      g.set(wine.id, e)
+    }
+    return [...g.values()].sort((a, b) => wineTitle(a.wine).localeCompare(wineTitle(b.wine), 'fr'))
+  }
   const pick = (v: View) => { setView(v); save('cave.view', v) }
 
   const presentColors = COLOR_ORDER.filter((c) => groups.some((g) => g.wine.color === c))
@@ -91,7 +102,7 @@ export default function CellarPage() {
         <span className="muted">{bottles.length} bouteille{bottles.length > 1 ? 's' : ''}</span>
       </div>
       <div className="segmented" role="tablist">
-        <button role="tab" aria-selected={view === 'casiers'} onClick={() => pick('casiers')}>Casiers</button>
+        <button role="tab" aria-selected={view === 'etageres'} onClick={() => pick('etageres')}>Étagères</button>
         <button role="tab" aria-selected={view === 'liste'} onClick={() => pick('liste')}>Liste</button>
       </div>
 
@@ -110,31 +121,33 @@ export default function CellarPage() {
         </>
       )}
 
-      {view === 'casiers' ? (
-        racks.length === 0 ? (
-          <div className="empty">Aucun casier pour l'instant. <Link to="/reglages">Décrire mes casiers</Link></div>
+      {view === 'etageres' ? (
+        racks.length === 0 && unplaced.length === 0 ? (
+          <div className="empty">Aucune étagère pour l'instant. <Link to="/reglages">Indiquer mes étagères</Link></div>
         ) : (
           <>
-            {racks.map((r) => (
-              <section key={r.id} className="card stack">
+            {[...racks.map((r) => ({ key: r.id, name: r.name, bs: bottles.filter((b) => b.rack_id === r.id) })),
+              ...(unplaced.length ? [{ key: 'unplaced', name: 'À ranger', bs: unplaced }] : [])].map((s) => (
+              <section key={s.key} className="card stack">
                 <div className="row between">
-                  <h2>{r.name}</h2>
-                  <span className="muted small">{bottles.filter((b) => b.rack_id === r.id).length} / {r.rows * r.cols}</span>
+                  <h2>{s.name}</h2>
+                  <span className="muted small">{s.bs.length} bouteille{s.bs.length > 1 ? 's' : ''}</span>
                 </div>
-                <RackGrid rack={r} bottles={bottles} wines={wineById} dimExcept={lit}
-                  onCell={(_row, _col, b) => { const w = b && wineById.get(b.wine_id); if (b && w) setCell({ bottle: b, wine: w }) }} />
+                {s.bs.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Vide.</p> : (
+                  <ul className="plain">
+                    {byWine(s.bs).map(({ wine: w, bottles: bs }) => (
+                      <li key={w.id} className={lit && !bs.some((b) => lit.has(b.id)) ? 'dim' : undefined}>
+                        <button className="link-row" onClick={() => setCell({ bottle: bs[0], wine: w })}>
+                          <i className={`dot c-${w.color}`} /> {wineTitle(w)}
+                          {bs.length > 1 && <span className="muted"> ×{bs.length}</span>}
+                          {bs.some((b) => b.reserved_for) && ' 🔒'}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
             ))}
-            {unplaced.length > 0 && (
-              <section className="card stack">
-                <h2>À ranger ({unplaced.length})</h2>
-                <ul className="plain">
-                  {unplaced.map((b) => { const w = wineById.get(b.wine_id); return w && (
-                    <li key={b.id}><button className="link-row" onClick={() => setCell({ bottle: b, wine: w })}><i className={`dot c-${w.color}`} /> {wineTitle(w)}</button></li>
-                  ) })}
-                </ul>
-              </section>
-            )}
           </>
         )
       ) : list.length === 0 ? (
@@ -174,7 +187,7 @@ export default function CellarPage() {
       )}
 
       {cell && (
-        <Sheet title={cell.bottle.rack_id && cell.bottle.slot_row != null && cell.bottle.slot_col != null ? `Case ${slotLabel(cell.bottle.slot_row, cell.bottle.slot_col)}` : 'À ranger'} onClose={() => setCell(null)}>
+        <Sheet title={placeOf(cell.bottle, racks)} onClose={() => setCell(null)}>
           <div className="stack">
             <div className="row">
               <WineThumb wine={cell.wine} size={64} />

@@ -94,7 +94,6 @@ export default function Home() {
     const c = wineById.get(b.wine_id)?.color ?? 'autre'
     byColor.set(c, (byColor.get(c) ?? 0) + 1)
   }
-  const slots = racks.reduce((n, r) => n + r.rows * r.cols, 0)
   const priority = stock.filter((w) => ['passe', 'vite'].includes(garde(w))).sort((a, b) => urgency(a) - urgency(b)).slice(0, 3)
   const challenge = monthChallenge(movements, wines)
   const todayPlans = plans.filter((p) => p.day === today).map((p) => wineById.get(p.wine_id)).filter((w): w is Wine => !!w && bottles.some((b) => b.wine_id === w.id))
@@ -113,7 +112,7 @@ export default function Home() {
       <section className="card hero">
         <div className="hero-count">
           <span className="display big">{bottles.length}</span>
-          <span className="muted">bouteille{bottles.length > 1 ? 's' : ''}{slots ? ` · ${Math.max(0, slots - bottles.filter((b) => b.rack_id).length)} cases libres` : ''}</span>
+          <span className="muted">bouteille{bottles.length > 1 ? 's' : ''}</span>
         </div>
         {bottles.length > 0 && (
           <>
@@ -129,9 +128,9 @@ export default function Home() {
 
       {!loading && racks.length === 0 && (
         <section className="card stack">
-          <h2>Première étape : tes casiers</h2>
-          <p className="muted" style={{ margin: 0 }}>Décris tes casiers pour que chaque bouteille ait sa case.</p>
-          <Link to="/reglages" className="btn primary">Décrire mes casiers</Link>
+          <h2>Première étape : tes étagères</h2>
+          <p className="muted" style={{ margin: 0 }}>Indique combien d'étagères tu as : chaque bouteille saura où elle est.</p>
+          <Link to="/reglages" className="btn primary">Indiquer mes étagères</Link>
         </section>
       )}
 

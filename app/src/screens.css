@@ -59,8 +59,6 @@ span.star { cursor: default; padding: 0; }
 }
 .toast-btn { border: 0; background: transparent; color: #f2b3c2; font-weight: 700; cursor: pointer; padding: 6px; }
 
-.cap.reserved { outline: 2px dotted var(--gold); outline-offset: 2px; }
-.cap.dim { opacity: .18; }
 
 /* Scan */
 .scan-preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: var(--radius-sm); background: var(--surface-2); }

@@ -4,12 +4,12 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCave } from '../App'
 import { CameraButton, Chips, ColorDot, Spinner, Stars, WineThumb } from '../components/bits'
-import SlotPicker from '../components/SlotPicker'
+import ShelfPicker from '../components/ShelfPicker'
 import TakeOutSheet from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import WineForm, { EMPTY_WINE } from '../components/WineForm'
 import { scanLabel } from '../lib/ai'
-import { addBottles, addWish, COLORS, freeSlots, placeOf, uploadLabel, wineTitle, type Slot, type Wine, type WineFields } from '../lib/cellar'
+import { addBottles, addWish, COLORS, lastShelf, placeOf, uploadLabel, wineTitle, type Wine, type WineFields } from '../lib/cellar'
 import { regionOf } from '../lib/fun'
 import { gardeText } from '../lib/garde'
 import { haptic } from '../lib/haptics'
@@ -17,7 +17,7 @@ import { candidates, findSame } from '../lib/match'
 
 type Mode = 'ajout' | 'lot' | 'sortie' | 'magasin' | 'ailleurs'
 const MODES: { value: Mode; label: string; hint: string }[] = [
-  { value: 'ajout', label: 'Ajouter', hint: 'Photographie l\'étiquette : je reconnais le vin, tu choisis sa case.' },
+  { value: 'ajout', label: 'Ajouter', hint: 'Photographie l\'étiquette : je reconnais le vin, tu choisis son étagère.' },
   { value: 'lot', label: 'Plusieurs / facture', hint: '' },
   { value: 'sortie', label: 'Sortir', hint: 'Photographie l\'étiquette de la bouteille que tu prends.' },
   { value: 'magasin', label: 'En magasin', hint: 'Au rayon ou chez le caviste : je te dis si tu l\'as déjà, si tu l\'as aimé, et s\'il manque à ta cave.' },
@@ -101,12 +101,10 @@ function AddReview({ draft, image, preview, onReset }: { draft: WineFields; imag
   const [fields, setFields] = useState(draft)
   const same = useMemo(() => findSame(fields, wines), [fields, wines])
   const [useExisting, setUseExisting] = useState(true)
-  const lastRack = (() => { try { return localStorage.getItem('cave.lastRack') } catch { return null } })()
   const [qty, setQty] = useState(1)
-  const [slots, setSlots] = useState<Slot[]>(() => freeSlots(racks, bottles, lastRack).slice(0, 1))
+  const [shelf, setShelf] = useState<string | null>(() => lastShelf(racks))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const wineMap = useMemo(() => new Map(wines.map((w) => [w.id, w])), [wines])
   const existing = same && useExisting ? same : undefined
   const [backBusy, setBackBusy] = useState(false)
   const [backDone, setBackDone] = useState(false)
@@ -136,18 +134,14 @@ function AddReview({ draft, image, preview, onReset }: { draft: WineFields; imag
     setBackBusy(false)
   }
 
-  const changeQty = (n: number) => {
-    const q = Math.max(1, Math.min(24, n))
-    setQty(q)
-    setSlots(freeSlots(racks, bottles, slots[0]?.rack_id ?? lastRack).slice(0, q))
-  }
+  const changeQty = (n: number) => setQty(Math.max(1, Math.min(24, n)))
 
   async function save() {
     if (!existing && !fields.appellation && !fields.producer && !fields.cuvee) { setError('Indique au moins l\'appellation ou le domaine.'); return }
     setBusy(true)
     setError('')
     try {
-      const id = await addBottles({ householdId, wineId: existing?.id, fields, label: image, slots, unplaced: qty - slots.length })
+      const id = await addBottles({ householdId, wineId: existing?.id, fields, label: image, shelfId: shelf, quantity: qty })
       haptic(20)
       await reload()
       show(`${qty} bouteille${qty > 1 ? 's' : ''} ajoutée${qty > 1 ? 's' : ''} 🍷`, [{ label: 'Encore une', run: () => navigate('/scan?mode=ajout') }])
@@ -190,8 +184,8 @@ function AddReview({ draft, image, preview, onReset }: { draft: WineFields; imag
           </div>
         </div>
         <div className="chips">{[1, 3, 6, 12].map((n) => <button key={n} type="button" className={`chip${qty === n ? ' on' : ''}`} onClick={() => changeQty(n)}>{n}</button>)}</div>
-        <h2>Où ?</h2>
-        <SlotPicker racks={racks} bottles={bottles} wines={wineMap} selected={slots} max={qty} onChange={setSlots} />
+        <h2>Sur quelle étagère ?</h2>
+        <ShelfPicker racks={racks} bottles={bottles} value={shelf} onChange={setShelf} />
       </section>
       <button className="btn primary big-btn" disabled={busy} onClick={() => void save()}>{busy ? '…' : `Ajouter ${qty} bouteille${qty > 1 ? 's' : ''}`}</button>
       {error && <p className="error" role="alert">{error}</p>}

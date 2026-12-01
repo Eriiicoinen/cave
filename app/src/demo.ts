@@ -25,8 +25,8 @@ const mv = (id: string, wine_id: string, daysAgo: number, o: Partial<Movement> =
 
 export const DEMO: Cellar = {
   racks: [
-    { id: 'r1', household_id: 'demo', name: 'Casier 1', rows: 4, cols: 6, position: 0 },
-    { id: 'r2', household_id: 'demo', name: 'Casier 2', rows: 3, cols: 5, position: 1 },
+    { id: 'r1', household_id: 'demo', name: 'Étagère 1', rows: 4, cols: 6, position: 0 },
+    { id: 'r2', household_id: 'demo', name: 'Étagère 2', rows: 3, cols: 5, position: 1 },
   ],
   wines,
   bottles: [

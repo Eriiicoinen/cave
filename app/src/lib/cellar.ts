@@ -16,6 +16,10 @@ export const COLOR_ORDER = Object.keys(COLORS) as WineColor[]
 
 export type Pairing = { name: string; why: string }
 
+/**
+ * Étagère (table cellar_racks). On dit seulement sur quelle étagère est une bouteille ; la grille
+ * rows × cols ne sert plus qu'en coulisse à donner à chaque bouteille une position unique.
+ */
 export type Rack = { id: string; household_id: string; name: string; rows: number; cols: number; position: number }
 
 export type WineFields = {
@@ -79,12 +83,6 @@ export type Plan = { id: string; day: string; meal: 'midi' | 'soir'; wine_id: st
 
 export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[]; movements: Movement[]; wishes: Wish[]; plans: Plan[] }
 
-export type Slot = { rack_id: string; row: number; col: number }
-
-/** Case d'un casier : rangée en lettre, colonne en chiffre (« B3 »). */
-export function slotLabel(row: number, col: number) {
-  return `${String.fromCharCode(65 + row)}${col + 1}`
-}
 
 /** Nom court d'un vin : « Crozes-Hermitage · Les Meysonniers 2020 ». */
 export function wineTitle(w: Pick<Wine, 'producer' | 'cuvee' | 'appellation' | 'vintage'>) {
@@ -94,7 +92,7 @@ export function wineTitle(w: Pick<Wine, 'producer' | 'cuvee' | 'appellation' | '
 
 export function placeOf(b: Bottle, racks: Rack[]) {
   const rack = b.rack_id ? racks.find((r) => r.id === b.rack_id) : undefined
-  return rack && b.slot_row != null && b.slot_col != null ? `${rack.name} · ${slotLabel(b.slot_row, b.slot_col)}` : 'À ranger'
+  return rack ? rack.name : 'À ranger'
 }
 
 const EMPTY: Cellar = { racks: [], wines: [], bottles: [], movements: [], wishes: [], plans: [] }
@@ -197,45 +195,62 @@ export function useCellar(householdId: string) {
   return { ...cellar, householdId, loading, offline, reload, hideBottle }
 }
 
-// ---------- Casiers ----------
+// ---------- Étagères ----------
 
-export type RackInput = { name: string; rows: number; cols: number }
+/** Grille cachée d'une nouvelle étagère (100 bouteilles ; agrandie toute seule si besoin). */
+const SHELF_GRID = { rows: 10, cols: 10 }
 
-export async function addRacks(householdId: string, racks: RackInput[], startPosition: number) {
+/** Dernière étagère utilisée, proposée par défaut. */
+export function lastShelf(racks: Rack[]): string | null {
+  let id: string | null = null
+  try { id = localStorage.getItem('cave.lastRack') } catch { /* ignoré */ }
+  return racks.find((r) => r.id === id)?.id ?? racks[0]?.id ?? null
+}
+
+/** Ajoute `count` étagères nommées « Étagère N », à la suite des existantes. */
+export async function addShelves(householdId: string, existing: Rack[], count: number) {
+  const start = (existing.at(-1)?.position ?? -1) + 1
   const { error } = await supabase.from('cellar_racks').insert(
-    racks.map((r, i) => ({ household_id: householdId, ...r, position: startPosition + i })),
+    Array.from({ length: count }, (_, i) => ({ household_id: householdId, name: `Étagère ${existing.length + i + 1}`, ...SHELF_GRID, position: start + i })),
   )
   if (error) throw error
 }
 
-export async function updateRack(rack: Rack, patch: RackInput, bottles: Bottle[]) {
-  const outside = bottles.filter((b) => b.rack_id === rack.id && b.slot_row != null && b.slot_col != null
-    && (b.slot_row >= patch.rows || b.slot_col >= patch.cols))
-  if (outside.length) {
-    const n = outside.length
-    throw new Error(`${n} bouteille${n > 1 ? 's sont rangées' : ' est rangée'} hors de la nouvelle taille : déplace-les d'abord.`)
-  }
-  const { error } = await supabase.from('cellar_racks').update(patch).eq('id', rack.id)
+export async function renameShelf(rack: Rack, name: string) {
+  const { error } = await supabase.from('cellar_racks').update({ name }).eq('id', rack.id)
   if (error) throw error
 }
 
-/** Supprime le casier ; ses bouteilles restent en cave, « à ranger ». */
-export async function deleteRack(rack: Rack) {
+/** Supprime l'étagère ; ses bouteilles restent en cave, « à ranger ». */
+export async function deleteShelf(rack: Rack) {
   const { error: e1 } = await supabase.from('cellar_bottles').update({ rack_id: null, slot_row: null, slot_col: null }).eq('rack_id', rack.id)
   if (e1) throw e1
   const { error } = await supabase.from('cellar_racks').delete().eq('id', rack.id)
   if (error) throw error
 }
 
-/** Cases libres, casier par casier, de haut en bas et de gauche à droite. */
-export function freeSlots(racks: Rack[], bottles: Bottle[], preferRack?: string | null): Slot[] {
-  const taken = new Set(bottles.filter((b) => b.rack_id).map((b) => `${b.rack_id}:${b.slot_row}:${b.slot_col}`))
-  const ordered = preferRack ? [...racks.filter((r) => r.id === preferRack), ...racks.filter((r) => r.id !== preferRack)] : racks
-  const out: Slot[] = []
-  for (const r of ordered) {
-    for (let row = 0; row < r.rows; row++) {
-      for (let col = 0; col < r.cols; col++) if (!taken.has(`${r.id}:${row}:${col}`)) out.push({ rack_id: r.id, row, col })
-    }
+type Place = { rack_id: string; slot_row: number; slot_col: number }
+
+/** Positions libres (invisibles pour l'utilisateur) sur une étagère, lues en base. Agrandit la grille si elle est pleine. */
+async function freePlaces(shelfId: string, n: number): Promise<Place[]> {
+  if (n <= 0) return []
+  const [{ data: rack, error: e1 }, { data: used, error: e2 }] = await Promise.all([
+    supabase.from('cellar_racks').select('rows, cols').eq('id', shelfId).single(),
+    supabase.from('cellar_bottles').select('slot_row, slot_col').eq('rack_id', shelfId),
+  ])
+  if (e1 || !rack) throw new Error('Étagère introuvable : recharge la page.')
+  if (e2) throw e2
+  const taken = new Set((used ?? []).map((u) => `${u.slot_row}:${u.slot_col}`))
+  const cols = rack.cols as number
+  let rows = rack.rows as number
+  if (taken.size + n > rows * cols) {
+    rows = Math.ceil((taken.size + n) / cols)
+    const { error } = await supabase.from('cellar_racks').update({ rows }).eq('id', shelfId)
+    if (error) throw new Error('Cette étagère est pleine : choisis-en une autre.')
+  }
+  const out: Place[] = []
+  for (let r = 0; r < rows && out.length < n; r++) {
+    for (let c = 0; c < cols && out.length < n; c++) if (!taken.has(`${r}:${c}`)) out.push({ rack_id: shelfId, slot_row: r, slot_col: c })
   }
   return out
 }
@@ -252,14 +267,14 @@ export async function uploadLabel(householdId: string, folder: string, file: Blo
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
 }
 
-/** Ajoute des bouteilles d'un vin (nouveau ou existant) dans les cases choisies, et note l'entrée. */
+/** Ajoute des bouteilles d'un vin (nouveau ou existant) sur une étagère (ou « à ranger »), et note l'entrée. */
 export async function addBottles(opts: {
   householdId: string
   wineId?: string
   fields?: WineFields
   label?: Blob | null
-  slots: Slot[]
-  unplaced: number
+  shelfId: string | null
+  quantity: number
 }): Promise<string> {
   let wineId = opts.wineId
   if (!wineId) {
@@ -273,16 +288,16 @@ export async function addBottles(opts: {
       } catch { /* la fiche reste valable sans photo */ }
     }
   }
-  const rows = [
-    ...opts.slots.map((s) => ({ household_id: opts.householdId, wine_id: wineId, rack_id: s.rack_id, slot_row: s.row, slot_col: s.col })),
-    ...Array.from({ length: opts.unplaced }, () => ({ household_id: opts.householdId, wine_id: wineId })),
-  ]
+  const places = opts.shelfId ? await freePlaces(opts.shelfId, opts.quantity) : []
+  const rows = places.length
+    ? places.map((p) => ({ household_id: opts.householdId, wine_id: wineId, ...p }))
+    : Array.from({ length: opts.quantity }, () => ({ household_id: opts.householdId, wine_id: wineId }))
   if (rows.length) {
     const { error } = await supabase.from('cellar_bottles').insert(rows)
-    if (error) throw new Error(error.code === '23505' ? 'Une des cases vient d\'être prise : choisis-en une autre.' : error.message)
+    if (error) throw new Error(error.code === '23505' ? 'L\'étagère vient de changer : réessaie.' : error.message)
     await supabase.from('cellar_movements').insert({ household_id: opts.householdId, wine_id: wineId, kind: 'in', quantity: rows.length })
   }
-  try { if (opts.slots[0]) localStorage.setItem('cave.lastRack', opts.slots[0].rack_id) } catch { /* ignoré */ }
+  try { if (opts.shelfId) localStorage.setItem('cave.lastRack', opts.shelfId) } catch { /* ignoré */ }
   return wineId
 }
 
@@ -296,10 +311,10 @@ export async function deleteWine(id: string) {
   if (error) throw error
 }
 
-export async function moveBottle(id: string, slot: Slot | null) {
-  const { error } = await supabase.from('cellar_bottles')
-    .update(slot ? { rack_id: slot.rack_id, slot_row: slot.row, slot_col: slot.col } : { rack_id: null, slot_row: null, slot_col: null }).eq('id', id)
-  if (error) throw new Error(error.code === '23505' ? 'Cette case est déjà prise.' : error.message)
+export async function moveBottle(id: string, shelfId: string | null) {
+  const [place] = shelfId ? await freePlaces(shelfId, 1) : [{ rack_id: null, slot_row: null, slot_col: null }]
+  const { error } = await supabase.from('cellar_bottles').update(place).eq('id', id)
+  if (error) throw new Error(error.code === '23505' ? 'L\'étagère vient de changer : réessaie.' : error.message)
 }
 
 export async function setReserved(id: string, reservedFor: string | null) {

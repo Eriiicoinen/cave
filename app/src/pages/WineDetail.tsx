@@ -4,12 +4,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCave } from '../App'
 import { ColorDot, GardePill, Spinner, Stars, WineThumb } from '../components/bits'
 import Sheet from '../components/Sheet'
-import SlotPicker from '../components/SlotPicker'
+import ShelfPicker from '../components/ShelfPicker'
 import TakeOutSheet, { RateForm } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import WineForm from '../components/WineForm'
 import { cached, cookWith, remember, type CookResult } from '../lib/ai'
-import { addBottles, COLORS, deleteWine, freeSlots, moveBottle, placeOf, REASONS, setReserved, updateWine, uploadLabel, wineTitle, type Bottle, type Movement, type Slot, type WineFields } from '../lib/cellar'
+import { addBottles, COLORS, deleteWine, lastShelf, moveBottle, placeOf, REASONS, setReserved, updateWine, uploadLabel, wineTitle, type Bottle, type Movement, type WineFields } from '../lib/cellar'
 import { gardeText, thisYear } from '../lib/garde'
 import { recipesById, RECETTES_APP, type RecipeLite } from '../lib/menu'
 
@@ -124,7 +124,7 @@ export default function WineDetail() {
           {mine.map((b) => (
             <li key={b.id} className="bottle-row">
               <span className="grow">{placeOf(b, racks)}{b.reserved_for && <span className="small muted"> · 🔒 {b.reserved_for}</span>}</span>
-              <button className="btn ghost icon" aria-label="Déplacer" onClick={() => setMoving(b)}><MoveRight size={18} /></button>
+              <button className="btn ghost icon" aria-label="Changer d'étagère" onClick={() => setMoving(b)}><MoveRight size={18} /></button>
               <button className="btn ghost icon" aria-label="Réserver" onClick={() => void reserve(b)}><Lock size={18} /></button>
               <button className="btn soft small-btn" onClick={() => setOut(b)}>Sortir</button>
             </li>
@@ -225,20 +225,21 @@ function EditSheet({ wineId, initial, onClose }: { wineId: string; initial: Wine
 }
 
 function MoveSheet({ bottle, onClose }: { bottle: Bottle; onClose: () => void }) {
-  const { racks, bottles, wines, reload } = useCave()
-  const wineMap = new Map(wines.map((w) => [w.id, w]))
-  const [slots, setSlots] = useState<Slot[]>([])
+  const { racks, bottles, reload } = useCave()
+  const [shelf, setShelf] = useState<string | null>(bottle.rack_id)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  async function go(slot: Slot | null) {
-    try { await moveBottle(bottle.id, slot); await reload(); onClose() } catch (e) { setError((e as Error).message) }
+  async function go() {
+    if (shelf === bottle.rack_id) { onClose(); return }
+    setBusy(true)
+    try { await moveBottle(bottle.id, shelf); await reload(); onClose() } catch (e) { setError((e as Error).message); setBusy(false) }
   }
   return (
-    <Sheet title="Déplacer la bouteille" onClose={onClose}>
+    <Sheet title="Changer d'étagère" onClose={onClose}>
       <div className="stack">
         <p className="muted" style={{ margin: 0 }}>Actuellement : {placeOf(bottle, racks)}</p>
-        <SlotPicker racks={racks} bottles={bottles} wines={wineMap} selected={slots} max={1} onChange={setSlots} />
-        <button className="btn primary" disabled={!slots.length} onClick={() => void go(slots[0])}>Déplacer ici</button>
-        {bottle.rack_id && <button className="btn ghost" onClick={() => void go(null)}>Mettre « à ranger »</button>}
+        <ShelfPicker racks={racks} bottles={bottles} value={shelf} onChange={setShelf} />
+        <button className="btn primary" disabled={busy} onClick={() => void go()}>Valider</button>
         {error && <p className="error">{error}</p>}
       </div>
     </Sheet>
@@ -246,19 +247,18 @@ function MoveSheet({ bottle, onClose }: { bottle: Bottle; onClose: () => void })
 }
 
 function AddMoreSheet({ wineId, onClose }: { wineId: string; onClose: () => void }) {
-  const { racks, bottles, wines, householdId, reload } = useCave()
+  const { racks, bottles, householdId, reload } = useCave()
   const show = useToast()
-  const wineMap = new Map(wines.map((w) => [w.id, w]))
-  const near = bottles.find((b) => b.wine_id === wineId && b.rack_id)?.rack_id ?? null
+  const near = bottles.find((b) => b.wine_id === wineId && b.rack_id)?.rack_id ?? lastShelf(racks)
   const [qty, setQty] = useState(1)
-  const [slots, setSlots] = useState<Slot[]>(() => freeSlots(racks, bottles, near).slice(0, 1))
+  const [shelf, setShelf] = useState<string | null>(near)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const change = (n: number) => { const q = Math.max(1, Math.min(24, n)); setQty(q); setSlots(freeSlots(racks, bottles, near).slice(0, q)) }
+  const change = (n: number) => setQty(Math.max(1, Math.min(24, n)))
   async function save() {
     setBusy(true)
     try {
-      await addBottles({ householdId, wineId, slots, unplaced: qty - slots.length })
+      await addBottles({ householdId, wineId, shelfId: shelf, quantity: qty })
       await reload()
       show(`${qty} bouteille${qty > 1 ? 's' : ''} ajoutée${qty > 1 ? 's' : ''} 🍷`)
       onClose()
@@ -273,7 +273,8 @@ function AddMoreSheet({ wineId, onClose }: { wineId: string; onClose: () => void
             <button type="button" onClick={() => change(qty - 1)} aria-label="Moins">−</button><span>{qty}</span><button type="button" onClick={() => change(qty + 1)} aria-label="Plus">+</button>
           </div>
         </div>
-        <SlotPicker racks={racks} bottles={bottles} wines={wineMap} selected={slots} max={qty} onChange={setSlots} />
+        <span className="field-title">Sur quelle étagère ?</span>
+        <ShelfPicker racks={racks} bottles={bottles} value={shelf} onChange={setShelf} />
         <button className="btn primary" disabled={busy} onClick={() => void save()}>Ajouter</button>
         {error && <p className="error">{error}</p>}
       </div>

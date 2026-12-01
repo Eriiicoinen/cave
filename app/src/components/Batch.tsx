@@ -3,18 +3,19 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCave } from '../App'
 import { scanLabel, scanMany } from '../lib/ai'
-import { addBottles, freeSlots, wineTitle, type Slot, type WineFields } from '../lib/cellar'
+import { addBottles, lastShelf, wineTitle, type WineFields } from '../lib/cellar'
 import { haptic } from '../lib/haptics'
 import { findSame, norm } from '../lib/match'
 import { CameraButton, Chips, ColorDot, Spinner } from './bits'
 import Sheet from './Sheet'
+import ShelfPicker from './ShelfPicker'
 import { useToast } from './Toast'
 import WineForm, { EMPTY_WINE } from './WineForm'
 
 type Kind = 'rafale' | 'photo' | 'facture'
 const KINDS: { value: Kind; label: string; hint: string }[] = [
   { value: 'rafale', label: 'Rafale', hint: 'Une étiquette par photo, à la chaîne : pas de validation entre deux bouteilles. Idéal pour l\'inventaire de départ.' },
-  { value: 'photo', label: 'Plusieurs sur la photo', hint: 'Un rang de casier ou un carton ouvert : je repère chaque vin et compte les bouteilles.' },
+  { value: 'photo', label: 'Plusieurs sur la photo', hint: 'Une étagère ou un carton ouvert : je repère chaque vin et compte les bouteilles.' },
   { value: 'facture', label: 'Facture', hint: 'Facture du caviste, ticket ou commande en ligne : une photo par page.' },
 ]
 
@@ -70,19 +71,16 @@ export default function Batch() {
   }
 
   const total = items.reduce((n, i) => n + i.quantity, 0)
-  const free = freeSlots(racks, bottles).length
+  const [shelf, setShelf] = useState<string | null>(() => lastShelf(racks))
 
   async function saveAll() {
     setBusy(true)
-    let pool: Slot[] = freeSlots(racks, bottles, (() => { try { return localStorage.getItem('cave.lastRack') } catch { return null } })())
     let done = 0
     const failed: string[] = []
     for (const it of items) {
       const same = findSame(it.fields, wines)
-      const slots = pool.slice(0, it.quantity)
       try {
-        await addBottles({ householdId, wineId: same?.id, fields: it.fields, label: it.label, slots, unplaced: it.quantity - slots.length })
-        pool = pool.slice(slots.length)
+        await addBottles({ householdId, wineId: same?.id, fields: it.fields, label: it.label, shelfId: shelf, quantity: it.quantity })
         done += it.quantity
       } catch (e) {
         failed.push(`${wineTitle(it.fields)} : ${(e as Error).message}`)
@@ -122,10 +120,7 @@ export default function Batch() {
 
       {items.length > 0 && (
         <section className="card stack">
-          <div className="row between">
-            <h2>{total} bouteille{total > 1 ? 's' : ''} à ranger</h2>
-            <span className="muted small">{free} cases libres</span>
-          </div>
+          <h2>{total} bouteille{total > 1 ? 's' : ''} à ranger</h2>
           <ul className="plain batch-list">
             {items.map((it) => {
               const same = findSame(it.fields, wines)
@@ -147,9 +142,9 @@ export default function Batch() {
               )
             })}
           </ul>
-          <p className="muted small" style={{ margin: 0 }}>
-            Rangement automatique dans les premières cases libres{total > free ? ` ; ${total - free} bouteille(s) resteront « à ranger »` : ''}. Tu pourras les déplacer ensuite.
-          </p>
+          <span className="field-title">Sur quelle étagère ?</span>
+          <ShelfPicker racks={racks} bottles={bottles} value={shelf} onChange={setShelf} />
+          <p className="muted small" style={{ margin: 0 }}>Tu pourras changer l'étagère d'une bouteille ensuite, depuis sa fiche.</p>
           <button className="btn primary big-btn" disabled={busy || jobs.some((j) => j.status === 'reading')} onClick={() => void saveAll()}>
             {busy ? '…' : `Tout ranger (${total})`}
           </button>
