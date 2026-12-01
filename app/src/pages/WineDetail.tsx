@@ -9,7 +9,7 @@ import TakeOutSheet, { RateForm } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import WineForm from '../components/WineForm'
 import { cached, cookWith, remember, type CookResult } from '../lib/ai'
-import { addBottles, COLORS, deleteWine, lastShelf, moveBottle, placeOf, REASONS, setReserved, updateWine, uploadLabel, wineTitle, type Bottle, type Movement, type WineFields } from '../lib/cellar'
+import { addBottles, COLORS, deleteWine, euros, lastShelf, moveBottle, placeOf, REASONS, setReserved, updateWine, uploadLabel, wineTitle, type Bottle, type Movement, type WineFields } from '../lib/cellar'
 import { gardeText, thisYear } from '../lib/garde'
 import { recipesById, RECETTES_APP, type RecipeLite } from '../lib/menu'
 
@@ -105,6 +105,9 @@ export default function WineDetail() {
           <p className="muted small" style={{ margin: 0 }}><ColorDot color={wine.color} /> {COLORS[wine.color].label}{wine.region ? ` · ${wine.region}` : ''}{wine.country !== 'France' ? ` · ${wine.country}` : ''}</p>
           <h1 style={{ margin: '4px 0' }}>{wineTitle(wine)}</h1>
           {wine.producer && <p style={{ margin: 0 }}>{wine.producer}</p>}
+          {wine.price_eur != null && (
+            <p className="muted small" style={{ margin: '4px 0 0' }}>≈ {euros(Number(wine.price_eur))} la bouteille{wine.estimated.includes('price_eur') ? <em className="est"> estimé</em> : null}</p>
+          )}
         </div>
       </header>
 

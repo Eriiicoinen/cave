@@ -2,7 +2,7 @@
 import type { Cellar, Movement, Wine } from './lib/cellar'
 
 const y = new Date().getFullYear()
-const base = { household_id: 'demo', country: 'France', abv: 13, volume_cl: 75, serving_temp: '16-17 °C', decant_minutes: null, notes: null, label_url: null, created_at: new Date().toISOString(), estimated: ['drink_until'] }
+const base = { household_id: 'demo', country: 'France', abv: 13, price_eur: 18, volume_cl: 75, serving_temp: '16-17 °C', decant_minutes: null, notes: null, label_url: null, created_at: new Date().toISOString(), estimated: ['drink_until'] }
 const w = (id: string, o: Partial<Wine>): Wine => ({
   ...base, id, producer: null, cuvee: null, appellation: null, region: null, color: 'rouge', vintage: null, grapes: [], drink_from: null, peak_from: null,
   peak_until: null, drink_until: null, profile: null, pairings: [{ name: 'Gigot d\'agneau', why: 'Tanins souples' }], ...o,

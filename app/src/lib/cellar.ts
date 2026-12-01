@@ -42,13 +42,15 @@ export type WineFields = {
   profile: string | null
   pairings: Pairing[]
   notes: string | null
+  /** Prix d'une bouteille en euros (estimé par Claude, lu sur une facture ou corrigé à la main). */
+  price_eur: number | null
   estimated: string[]
 }
 
 /** Colonnes réelles de cellar_wines : tout autre champ (ex. `readable` renvoyé par le scan) ferait échouer l'écriture. */
 const WINE_KEYS: (keyof WineFields)[] = [
   'producer', 'cuvee', 'appellation', 'region', 'country', 'color', 'vintage', 'grapes', 'abv', 'volume_cl',
-  'drink_from', 'peak_from', 'peak_until', 'drink_until', 'serving_temp', 'decant_minutes', 'profile', 'pairings', 'notes', 'estimated',
+  'drink_from', 'peak_from', 'peak_until', 'drink_until', 'serving_temp', 'decant_minutes', 'profile', 'pairings', 'notes', 'price_eur', 'estimated',
 ]
 function pickWine(fields: Partial<WineFields> | undefined): Partial<WineFields> {
   const out: Record<string, unknown> = {}
@@ -88,6 +90,20 @@ export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[]; movement
 export function wineTitle(w: Pick<Wine, 'producer' | 'cuvee' | 'appellation' | 'vintage'>) {
   const main = [w.appellation, w.cuvee].filter(Boolean).join(' · ') || w.producer || 'Vin'
   return w.vintage ? `${main} ${w.vintage}` : main
+}
+
+/** « 18 € », « 12,50 € ». */
+export function euros(v: number) {
+  return `${v.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })} €`
+}
+
+/** Prix moyen d'une bouteille en cave (chaque bouteille compte), sur les vins dont le prix est connu. */
+export function averagePrice(bottles: Bottle[], wines: Wine[]): { avg: number; total: number; priced: number } | null {
+  const price = new Map(wines.map((w) => [w.id, w.price_eur]))
+  const known = bottles.map((b) => price.get(b.wine_id)).filter((p): p is number => p != null)
+  if (!known.length) return null
+  const total = known.reduce((s, p) => s + Number(p), 0)
+  return { avg: Math.round(total / known.length), total: Math.round(total), priced: known.length }
 }
 
 export function placeOf(b: Bottle, racks: Rack[]) {

@@ -6,13 +6,24 @@ import { Chips } from './bits'
 export const EMPTY_WINE: WineFields = {
   producer: null, cuvee: null, appellation: null, region: null, country: 'France', color: 'rouge', vintage: null,
   grapes: [], abv: null, volume_cl: 75, drink_from: null, peak_from: null, peak_until: null, drink_until: null,
-  serving_temp: null, decant_minutes: null, profile: null, pairings: [], notes: null, estimated: [],
+  serving_temp: null, decant_minutes: null, profile: null, pairings: [], notes: null, price_eur: null, estimated: [],
 }
 
 const VOLUMES = [{ v: 37, label: '37,5 cl' }, { v: 50, label: '50 cl' }, { v: 75, label: '75 cl' }, { v: 150, label: 'Magnum' }, { v: 300, label: 'Jéroboam' }]
 
 const txt = (v: string) => (v.trim() ? v.trim() : null)
 const num = (v: string) => (v.trim() && !Number.isNaN(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : null)
+
+/** Prix en euros : on garde le texte tapé (« 12, » reste « 12, » le temps d'écrire les centimes). */
+function PriceInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  const [draft, setDraft] = useState(value == null ? '' : String(value).replace('.', ','))
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) { setSeen(value); if (num(draft) !== value) setDraft(value == null ? '' : String(value).replace('.', ',')) }
+  return (
+    <input inputMode="decimal" placeholder="Ex. 18" value={draft}
+      onChange={(e) => { setDraft(e.target.value); const n = num(e.target.value); if (n == null || n >= 0) onChange(n) }} />
+  )
+}
 
 /** Fiche d'un vin, modifiable. Les champs déduits par Claude portent la mention « estimé ». */
 export default function WineForm({ value, onChange }: { value: WineFields; onChange: (w: WineFields) => void }) {
@@ -47,6 +58,7 @@ export default function WineForm({ value, onChange }: { value: WineFields; onCha
         ))}
         {field('country', 'Pays', <input value={value.country} onChange={(e) => set('country', e.target.value.trim() || 'France')} />)}
       </div>
+      {field('price_eur', 'Prix d\'une bouteille (€)', <PriceInput value={value.price_eur} onChange={(v) => set('price_eur', v)} />)}
       <datalist id="regions">{REGIONS.map((r) => <option key={r.name} value={r.name} />)}</datalist>
 
       <div className="garde-fields">

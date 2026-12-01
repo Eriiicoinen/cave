@@ -46,6 +46,9 @@ export type WeekResult = {
 }
 export const planWeek = () => call<WeekResult>({ action: 'week' })
 
+/** Fait estimer par Claude le prix des vins qui n'en ont pas encore. */
+export const estimatePrices = () => call<{ updated: number }>({ action: 'prices' })
+
 /** Ajoute des vins à la liste de courses de Recettes (période en cours). */
 export const sendToShopping = (items: string[]) => call<{ added: number }>({ action: 'to_shopping', items })
 

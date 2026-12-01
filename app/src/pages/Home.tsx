@@ -6,8 +6,8 @@ import { GardePill, Spinner, WineThumb } from '../components/bits'
 import Sheet from '../components/Sheet'
 import TakeOutSheet, { RateForm } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
-import { cached, pairWine, remember, type PairResult } from '../lib/ai'
-import { addWish, COLOR_ORDER, COLORS, placeOf, setPlan, wineTitle, type Movement, type Wine, type WineColor } from '../lib/cellar'
+import { cached, estimatePrices, pairWine, remember, type PairResult } from '../lib/ai'
+import { addWish, averagePrice, COLOR_ORDER, COLORS, euros, placeOf, setPlan, wineTitle, type Movement, type Wine, type WineColor } from '../lib/cellar'
 import { monthChallenge } from '../lib/fun'
 import { garde, urgency } from '../lib/garde'
 import { mealsOn, todayISO, type Meal } from '../lib/menu'
@@ -88,6 +88,17 @@ export default function Home() {
   const [rating, setRating] = useState<Movement | null>(null)
   const dismiss = (id: string) => { const d = [...dismissed, id].slice(-50); setDismissed(d); store('cave.rated.dismissed', d) }
 
+  // ----- Prix : les vins sans prix (entrés avant l'estimation au scan) sont estimés en arrière-plan, au plus une fois toutes les 6 h
+  const unpriced = stock.some((w) => w.price_eur == null)
+  useEffect(() => {
+    if (loading || offline || !unpriced || householdId === 'demo') return
+    const last = load<number>('cave.prices.tried') ?? 0
+    if (Date.now() - last < 6 * 3600000) return
+    store('cave.prices.tried', Date.now())
+    void estimatePrices().then((r) => { if (r.updated) void reload() }).catch(() => { /* on réessaiera plus tard */ })
+  }, [loading, offline, unpriced, householdId, reload])
+  const price = averagePrice(bottles, wines)
+
   // ----- Stats
   const byColor = new Map<WineColor, number>()
   for (const b of bottles) {
@@ -114,6 +125,12 @@ export default function Home() {
           <span className="display big">{bottles.length}</span>
           <span className="muted">bouteille{bottles.length > 1 ? 's' : ''}</span>
         </div>
+        {price && (
+          <p className="muted small" style={{ margin: 0 }}>
+            Prix moyen ≈ <strong>{euros(price.avg)}</strong> la bouteille · valeur ≈ {euros(price.total)}
+            {price.priced < bottles.length ? ` (sur ${price.priced} bouteille${price.priced > 1 ? 's' : ''})` : ''} · estimé
+          </p>
+        )}
         {bottles.length > 0 && (
           <>
             <div className="color-bar" aria-hidden>
