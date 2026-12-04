@@ -49,6 +49,10 @@ export const planWeek = () => call<WeekResult>({ action: 'week' })
 /** Fait estimer par Claude le prix des vins qui n'en ont pas encore. */
 export const estimatePrices = () => call<{ updated: number }>({ action: 'prices' })
 
+/** Cherche le prix actuel d'un vin sur internet (cavistes en ligne) et l'enregistre s'il est trouvé. */
+export const priceFromWeb = (wineId: string) =>
+  call<{ price_eur: number | null; source: string | null; note: string | null }>({ action: 'price_web', wine_id: wineId })
+
 /** Ajoute des vins à la liste de courses de Recettes (période en cours). */
 export const sendToShopping = (items: string[]) => call<{ added: number }>({ action: 'to_shopping', items })
 

@@ -8,7 +8,7 @@ import ShelfPicker from '../components/ShelfPicker'
 import TakeOutSheet, { RateForm } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import WineForm from '../components/WineForm'
-import { cached, cookWith, remember, type CookResult } from '../lib/ai'
+import { cached, cookWith, priceFromWeb, remember, type CookResult } from '../lib/ai'
 import { addBottles, COLORS, deleteWine, euros, lastShelf, moveBottle, placeOf, REASONS, setReserved, updateWine, uploadLabel, wineTitle, type Bottle, type Movement, type WineFields } from '../lib/cellar'
 import { gardeText, thisYear } from '../lib/garde'
 import { recipesById, RECETTES_APP, type RecipeLite } from '../lib/menu'
@@ -49,6 +49,18 @@ export default function WineDetail() {
   const [cookRecipes, setCookRecipes] = useState<Map<string, RecipeLite>>(new Map())
   const [cookBusy, setCookBusy] = useState(false)
   const [error, setError] = useState('')
+  const [web, setWeb] = useState<{ note: string | null; source: string | null } | null>(null)
+  const [webBusy, setWebBusy] = useState(false)
+  async function searchPrice() {
+    setWebBusy(true)
+    setWeb(null)
+    try {
+      const r = await priceFromWeb(id!)
+      setWeb({ note: r.note, source: r.source })
+      if (r.price_eur != null) { await reload(); show(`Prix mis à jour : ${euros(r.price_eur)}`) }
+    } catch (e) { show((e as Error).message) }
+    setWebBusy(false)
+  }
   const cookIds = cook?.recipes.map((x) => x.recipe_id).join(',') ?? ''
   useEffect(() => {
     if (cookIds) void recipesById(cookIds.split(',')).then(setCookRecipes)
@@ -115,6 +127,21 @@ export default function WineDetail() {
         <div className="row between"><h2>Garde</h2><GardePill wine={wine} /></div>
         <p style={{ margin: 0 }}>{gardeText(wine)}{wine.estimated.includes('drink_until') ? <em className="est"> estimé</em> : null}</p>
         <GardeBar w={wine} />
+      </section>
+
+      <section className="card stack">
+        <div className="row between">
+          <h2>Prix</h2>
+          <span>{wine.price_eur != null ? euros(Number(wine.price_eur)) : '—'}{wine.estimated.includes('price_eur') ? <em className="est"> estimé</em> : null}</span>
+        </div>
+        {webBusy ? <Spinner text="Je cherche chez les cavistes en ligne…" /> : (
+          <button className="btn soft" onClick={() => void searchPrice()}>Chercher le prix sur internet</button>
+        )}
+        {web && (
+          <p className="muted small" style={{ margin: 0 }}>
+            {web.note}{web.source && <> · <a href={web.source} target="_blank" rel="noreferrer">source</a></>}
+          </p>
+        )}
       </section>
 
       <section className="card stack">
