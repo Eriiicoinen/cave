@@ -17,7 +17,10 @@ export default function Explore() {
   const urgent = inStock.filter((w) => ['passe', 'vite'].includes(garde(w))).length
   const year = new Date().getFullYear()
 
+  const stocked = new Set(inStock.map((w) => regionOf(w)).filter(Boolean))
+
   const tiles = [
+    { to: '/explorer/carte', emoji: '📍', title: 'Carte de la cave', sub: `${bottles.length} bouteille${bottles.length > 1 ? 's' : ''} · ${stocked.size} région${stocked.size > 1 ? 's' : ''} de France` },
     { to: '/explorer/journal', emoji: '❤️', title: 'Coups de cœur & journal', sub: `${hearts} coup${hearts > 1 ? 's' : ''} de cœur · ${drunk.length + wishes.filter((w) => w.source === 'ailleurs').length} dégustations` },
     { to: '/explorer/garde', emoji: '⏳', title: 'Frise de garde', sub: urgent ? `${urgent} vin${urgent > 1 ? 's' : ''} à boire vite` : 'Quand ouvrir chaque bouteille' },
     { to: '/explorer/equilibre', emoji: '⚖️', title: 'Équilibre de la cave', sub: 'Ce que tu as, ce que tu bois, ce qui manque' },

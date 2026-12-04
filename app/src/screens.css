@@ -221,3 +221,24 @@ h2 svg { vertical-align: -2px; color: var(--gold); }
 .page-thumb img { width: 72px; height: 96px; object-fit: cover; border-radius: 8px; display: block; }
 .page-thumb .btn { position: absolute; top: 2px; right: 2px; min-height: 28px; min-width: 28px; padding: 0; background: var(--surface); }
 a.plain-link { display: block; color: inherit; text-decoration: none; }
+
+/* Carte de la cave (Leaflet) */
+.wine-map { height: min(62vh, 520px); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: var(--surface-2); z-index: 0; }
+.map-pin { background: none; border: 0; }
+.map-bubble {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%;
+  color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .55); border: 2px solid rgb(255 255 255 / .85);
+  box-shadow: 0 2px 8px rgb(0 0 0 / .3); opacity: .92; cursor: pointer; line-height: 1.05;
+}
+.map-bubble b { font-size: .95rem; }
+.map-pin { display: flex; flex-direction: column; align-items: center; }
+.map-label {
+  margin-top: 2px; padding: 1px 6px; border-radius: 999px; white-space: nowrap; font-size: .68rem; font-weight: 700;
+  background: rgb(255 255 255 / .9); color: #2a1d1f; box-shadow: 0 1px 3px rgb(0 0 0 / .25);
+}
+.wine-map.dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+.map-bubble.region b { font-size: 1.05rem; }
+.map-popup ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wine-map .map-popup a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.wine-map .leaflet-popup-content-wrapper, .wine-map .leaflet-popup-tip { background: var(--surface); color: var(--text); }
+.map-regions .link-row { display: flex; align-items: center; gap: 8px; width: 100%; }
