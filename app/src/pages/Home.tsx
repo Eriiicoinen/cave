@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import { GardePill, Spinner, WineThumb } from '../components/bits'
+import { BudgetGauge } from '../components/Budget'
 import Sheet from '../components/Sheet'
 import TakeOutSheet, { RateForm } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
@@ -131,6 +132,7 @@ export default function Home() {
             {price.priced < bottles.length ? ` (sur ${price.priced} bouteille${price.priced > 1 ? 's' : ''})` : ''} · estimé
           </p>
         )}
+        <BudgetGauge compact />
         {bottles.length > 0 && (
           <>
             <div className="color-bar" aria-hidden>

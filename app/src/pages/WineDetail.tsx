@@ -6,6 +6,7 @@ import { ColorDot, GardePill, Spinner, Stars, WineThumb } from '../components/bi
 import Sheet from '../components/Sheet'
 import ShelfPicker from '../components/ShelfPicker'
 import TakeOutSheet, { RateForm, TastingSummary } from '../components/TakeOut'
+import TastingCompare from '../components/TastingCompare'
 import { useToast } from '../components/Toast'
 import WineForm from '../components/WineForm'
 import { cached, cookWith, priceFromWeb, remember, type CookResult } from '../lib/ai'
@@ -196,6 +197,8 @@ export default function WineDetail() {
         )}
         {error && <p className="error">{error}</p>}
       </section>
+
+      <TastingCompare wine={wine} />
 
       {history.length > 0 && (
         <section className="card stack">

@@ -9,7 +9,7 @@ export function BackLink() {
 }
 
 export default function Explore() {
-  const { wines, bottles, movements, wishes } = useCave()
+  const { wines, bottles, movements, wishes, prefs } = useCave()
   const inStock = wines.filter((w) => bottles.some((b) => b.wine_id === w.id))
   const hearts = movements.filter((m) => m.favorite).length
   const drunk = movements.filter((m) => m.kind === 'out' && m.reason === 'bue')
@@ -24,6 +24,7 @@ export default function Explore() {
   const tiles = [
     { to: '/explorer/carte', emoji: '📍', title: 'Carte de la cave', sub: `${bottles.length} bouteille${bottles.length > 1 ? 's' : ''} · ${stocked.size} région${stocked.size > 1 ? 's' : ''} de France` },
     { to: '/explorer/valeur', emoji: '📈', title: 'Valeur de la cave', sub: value ? `≈ ${euros(value.total)} · ${euros(value.avg)} la bouteille` : 'Son évolution dans le temps' },
+    { to: '/explorer/gout', emoji: '👅', title: 'Mon profil de goût', sub: prefs?.taste ? prefs.taste.likes.slice(0, 2).join(' · ') : 'Ce que tu aimes, et 5 vins à découvrir' },
     { to: '/explorer/journal', emoji: '❤️', title: 'Coups de cœur & journal', sub: `${hearts} coup${hearts > 1 ? 's' : ''} de cœur · ${drunk.length + wishes.filter((w) => w.source === 'ailleurs').length} dégustations` },
     { to: '/explorer/garde', emoji: '⏳', title: 'Frise de garde', sub: urgent ? `${urgent} vin${urgent > 1 ? 's' : ''} à boire vite` : 'Quand ouvrir chaque bouteille' },
     { to: '/explorer/equilibre', emoji: '⚖️', title: 'Équilibre de la cave', sub: 'Ce que tu as, ce que tu bois, ce qui manque' },

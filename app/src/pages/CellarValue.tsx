@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import { Chips, ColorDot } from '../components/bits'
+import { BudgetGauge } from '../components/Budget'
 import { euros, wineTitle } from '../lib/cellar'
 import { flows, valueHistory, type ValuePoint } from '../lib/value'
 import { BackLink } from './Explore'
@@ -151,6 +152,7 @@ export default function CellarValue() {
 
           <section className="card stack">
             <h2>Depuis janvier</h2>
+            <BudgetGauge />
             <div className="value-flows">
               <div><span className="display mid">{euros(year.bought)}</span><span className="muted small">entrées · {year.nIn} bouteille{year.nIn > 1 ? 's' : ''}</span></div>
               <div><span className="display mid">{euros(year.drunk)}</span><span className="muted small">sorties · {year.nOut} bouteille{year.nOut > 1 ? 's' : ''}</span></div>

@@ -43,6 +43,7 @@ export const DEMO: Cellar = {
     mv('m2', 'w2', 40, { dish: 'Saumon au four', rating: 5, favorite: true, comment: 'Superbe tension', score: 93, aromas: ['citron', 'silex', 'beurre'], structure: { acidite: 5, corps: 3, longueur: 4 } }),
     mv('m3', 'w4', 300, { rating: 4, rebuy: true }),
     mv('m4', 'w6', 10, { rating: 3 }),
+    mv('m11', 'w2', 400, { rating: 4, score: 89, aromas: ['pomme', 'citron'], structure: { acidite: 4, corps: 2, longueur: 3 }, dish: 'Huîtres' }),
     { ...mv('m5', 'w1', 30), kind: 'in', reason: null, quantity: 3 },
     { ...mv('m6', 'w3', 200), kind: 'in', reason: null, quantity: 1 },
     { ...mv('m7', 'w5', 90), kind: 'in', reason: null, quantity: 1 },
@@ -53,6 +54,18 @@ export const DEMO: Cellar = {
   plans: [{ id: 'p1', day: new Date().toLocaleDateString('en-CA'), meal: 'soir', wine_id: 'w2', week_item_id: null, dish: 'Saumon au four', why: null }],
   wishes: [
     { id: 'x1', name: 'Morgon Côte du Py', color: 'rouge', source: 'ailleurs', why: null, rating: 5, comment: 'Au resto', where_tasted: 'Chez Paul', label_url: null, wine_id: null, done: false, created_at: at(12) },
-    { id: 'x2', name: 'Crémant d\'Alsace (×3)', color: 'bulles', source: 'équilibre', why: 'Pour les apéros', rating: null, comment: null, where_tasted: null, label_url: null, wine_id: null, done: false, created_at: at(3) },
+    { id: 'x2', name: 'Crémant d\'Alsace (×3)', color: 'bulles', source: 'équilibre', why: 'Pour les apéros', rating: null, comment: null, where_tasted: null, label_url: null, wine_id: null, done: false, created_at: at(3), target_price: 12, last_price: 13.5, last_price_at: at(2), last_price_note: '13,50 € chez Nicolas, 14,90 € chez Lavinia', last_price_url: 'https://example.com' },
   ],
+  prefs: {
+    household_id: 'demo', budget_eur: 600, taste_count: 4, taste_at: at(5), recos_at: at(5),
+    taste: {
+      portrait: 'Tu aimes les blancs tendus et minéraux, surtout en Bourgogne, et les rouges de Syrah plutôt frais que boisés. Les vins trop sucrés te parlent moins.',
+      likes: ['Blancs tendus et minéraux', 'Syrah du Rhône nord', 'Champagnes vineux'], dislikes: ['Rosés légers'], aromas: ['citron', 'silex', 'poivre', 'cassis'],
+      radar: { fruit: 3, mineralite: 4.5, boise: 1.5, puissance: 3, acidite: 4, evolution: 2 },
+    },
+    recos: [
+      { name: 'Saint-Joseph blanc', producer: 'Domaine Gonon', color: 'blanc', region: 'Rhône', price_eur: 32, why: 'Ta minéralité préférée avec plus de chair.' },
+      { name: 'Savennières', producer: 'Domaine du Closel', color: 'blanc', region: 'Loire', price_eur: 24, why: 'Tendu et salin, comme ton Chablis coup de cœur.' },
+    ],
+  },
 }

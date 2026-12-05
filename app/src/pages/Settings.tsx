@@ -2,6 +2,7 @@ import { ChevronLeft, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
+import { BudgetCard } from '../components/Budget'
 import Sheet from '../components/Sheet'
 import { addShelves, deleteShelf, placeOf, REASONS, renameShelf, wineTitle, type Rack } from '../lib/cellar'
 import { disablePush, enablePush, pushState, testPush, type PushState } from '../lib/push'
@@ -25,7 +26,7 @@ function NotificationsCard() {
     <section className="card stack">
       <h2>Notifications</h2>
       <p className="muted small" style={{ margin: 0 }}>
-        Le matin : « Alors, ce vin d'hier soir ? » et, le 1er du mois, les vins à boire vite. Vers 16 h : mettre au frais ou ouvrir à l'avance la bouteille prévue pour le soir.
+        Le matin : « Alors, ce vin d'hier soir ? » et, le 1er du mois, les vins à boire vite. Vers 16 h : mettre au frais ou ouvrir à l'avance la bouteille prévue pour le soir. Le lundi : les alertes prix de ta liste d'envies.
       </p>
       {state === 'unsupported' && <p className="muted" style={{ margin: 0 }}>Ce navigateur ne gère pas les notifications.</p>}
       {state === 'install-first' && <p className="muted" style={{ margin: 0 }}>Sur iPhone : ajoute d'abord Ma Cave à l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvre-la depuis l'icône.</p>}
@@ -229,6 +230,7 @@ export default function Settings() {
         </section>
       )}
 
+      <BudgetCard />
       <NotificationsCard />
       <ThemeCard />
       <ExportCard />

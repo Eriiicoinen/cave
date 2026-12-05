@@ -84,11 +84,27 @@ export type Wish = {
   id: string; name: string; color: WineColor | null; source: WishSource; why: string | null
   rating: number | null; comment: string | null; where_tasted: string | null; label_url: string | null
   wine_id: string | null; done: boolean; created_at: string
+  /** Alerte prix : prix cible, et dernier prix vu sur internet */
+  target_price?: number | null; last_price?: number | null; last_price_at?: string | null; last_price_note?: string | null; last_price_url?: string | null
 }
+
+/** Profil de goût dressé par Claude à partir des dégustations. */
+export type Taste = {
+  portrait: string; likes: string[]; dislikes: string[]; aromas: string[]
+  radar: { fruit: number; mineralite: number; boise: number; puissance: number; acidite: number; evolution: number }
+}
+export type Reco = { name: string; producer: string | null; color: WineColor; region: string | null; price_eur: number; why: string }
+export type Prefs = {
+  household_id: string; budget_eur: number | null
+  taste: Taste | null; taste_at: string | null; taste_count: number
+  recos: Reco[] | null; recos_at: string | null
+}
+/** Au plus 10 alertes prix actives (chaque vérification hebdomadaire coûte une recherche internet). */
+export const MAX_PRICE_ALERTS = 10
 
 export type Plan = { id: string; day: string; meal: 'midi' | 'soir'; wine_id: string; week_item_id: string | null; dish: string | null; why: string | null }
 
-export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[]; movements: Movement[]; wishes: Wish[]; plans: Plan[] }
+export type Cellar = { racks: Rack[]; wines: Wine[]; bottles: Bottle[]; movements: Movement[]; wishes: Wish[]; plans: Plan[]; prefs: Prefs | null }
 
 
 /** Nom court d'un vin : « Crozes-Hermitage · Les Meysonniers 2020 ». */
@@ -116,13 +132,13 @@ export function placeOf(b: Bottle, racks: Rack[]) {
   return rack ? rack.name : 'À ranger'
 }
 
-const EMPTY: Cellar = { racks: [], wines: [], bottles: [], movements: [], wishes: [], plans: [] }
+const EMPTY: Cellar = { racks: [], wines: [], bottles: [], movements: [], wishes: [], plans: [], prefs: null }
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 async function fetchCellar(householdId: string): Promise<Cellar> {
   const yesterday = isoDay(new Date(Date.now() - 86400000))
-  const [racks, wines, bottles, movements, wishes, plans] = await Promise.all([
+  const [racks, wines, bottles, movements, wishes, plans, prefs] = await Promise.all([
     supabase.from('cellar_racks').select('*').eq('household_id', householdId).order('position').order('created_at'),
     supabase.from('cellar_wines').select('*').eq('household_id', householdId),
     supabase.from('cellar_bottles').select('id, wine_id, rack_id, slot_row, slot_col, added_at, reserved_for').eq('household_id', householdId),
@@ -130,12 +146,14 @@ async function fetchCellar(householdId: string): Promise<Cellar> {
       .eq('household_id', householdId).order('at', { ascending: false }).limit(2000),
     supabase.from('cellar_wishlist').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
     supabase.from('cellar_plans').select('id, day, meal, wine_id, week_item_id, dish, why').eq('household_id', householdId).gte('day', yesterday).order('day'),
+    supabase.from('cellar_prefs').select('household_id, budget_eur, taste, taste_at, taste_count, recos, recos_at').eq('household_id', householdId).maybeSingle(),
   ])
-  const error = racks.error ?? wines.error ?? bottles.error ?? movements.error ?? wishes.error ?? plans.error
+  const error = racks.error ?? wines.error ?? bottles.error ?? movements.error ?? wishes.error ?? plans.error ?? prefs.error
   if (error) throw error
   return {
     racks: racks.data as Rack[], wines: wines.data as Wine[], bottles: bottles.data as Bottle[],
     movements: movements.data as Movement[], wishes: wishes.data as Wish[], plans: plans.data as Plan[],
+    prefs: (prefs.data as Prefs | null) ?? null,
   }
 }
 
@@ -382,6 +400,25 @@ export async function updateWish(id: string, patch: Partial<Wish>) {
 export async function deleteWish(id: string) {
   const { error } = await supabase.from('cellar_wishlist').delete().eq('id', id)
   if (error) throw error
+}
+
+// ---------- Préférences du foyer (budget) ----------
+
+export async function savePrefs(householdId: string, patch: Partial<Pick<Prefs, 'budget_eur'>>) {
+  const { error } = await supabase.from('cellar_prefs').upsert({ household_id: householdId, ...patch, updated_at: new Date().toISOString() })
+  if (error) throw error
+}
+
+/** Budget de l'année : dépensé (entrées en cave de l'année, au prix de chaque vin) et reste. */
+export function budgetOf(prefs: Prefs | null, wines: Wine[], movements: Movement[], now = new Date()) {
+  const budget = prefs?.budget_eur != null ? Number(prefs.budget_eur) : null
+  if (!budget) return null
+  const since = new Date(now.getFullYear(), 0, 1).getTime()
+  const price = new Map(wines.map((w) => [w.id, w.price_eur != null ? Number(w.price_eur) : null]))
+  let spent = 0
+  for (const m of movements) if (m.kind === 'in' && Date.parse(m.at) >= since) spent += m.quantity * (price.get(m.wine_id) ?? 0)
+  spent = Math.round(spent)
+  return { budget, spent, left: Math.round(budget - spent), share: spent / budget }
 }
 
 // ---------- Bouteilles prévues pour un repas (rappels de service) ----------
