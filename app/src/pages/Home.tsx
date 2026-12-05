@@ -256,7 +256,7 @@ export default function Home() {
       </section>
 
       {opening && <TakeOutSheet wine={opening.wine} meal={opening.meal} onClose={() => setOpening(null)} />}
-      {rating && <Sheet title="Ma note" onClose={() => setRating(null)}><RateForm movement={rating} onDone={() => setRating(null)} /></Sheet>}
+      {rating && <Sheet title="Ma note" onClose={() => setRating(null)}><RateForm color={wines.find((w) => w.id === rating.wine_id)?.color} movement={rating} onDone={() => setRating(null)} /></Sheet>}
     </div>
   )
 }

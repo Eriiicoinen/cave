@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import { Stars, WineThumb } from '../components/bits'
 import Sheet from '../components/Sheet'
-import { RateForm } from '../components/TakeOut'
+import { RateForm, TastingSummary } from '../components/TakeOut'
 import { REASONS, wineTitle, type Movement, type Wine } from '../lib/cellar'
 import { BackLink } from './Explore'
 
@@ -59,6 +59,7 @@ export default function Journal() {
                   {e.m.rating && <Stars value={e.m.rating} size={14} />}
                   <span className="muted small">{fmt(e.at)}{e.m.dish ? ` · ${e.m.dish}` : ''}</span>
                   {e.m.comment && <span className="small">« {e.m.comment} »</span>}
+                  <TastingSummary m={e.m} />
                   <button className="btn ghost small-btn" onClick={() => void shareHeart(e)}><Share2 size={16} /> Partager</button>
                 </div>
               </article>
@@ -76,6 +77,7 @@ export default function Journal() {
                   <Link to={`/vin/${e.w.id}`} className="wine-name">{wineTitle(e.w)}</Link>
                   <div className="small">{e.m.reason !== 'bue' ? REASONS[e.m.reason!] : e.m.dish ? `Avec ${e.m.dish}` : 'Bue'}{e.m.favorite ? ' · ❤️' : ''}{e.m.rebuy ? ' · 🔁' : ''}</div>
                   {e.m.comment && <div className="small muted">« {e.m.comment} »</div>}
+                  <TastingSummary m={e.m} />
                 </div>
                 {e.m.reason === 'bue' && (
                   <button className="link-row inline" onClick={() => setRating(e.m)}>{e.m.rating ? <Stars value={e.m.rating} size={14} /> : <span className="small">Noter</span>}</button>
@@ -97,7 +99,7 @@ export default function Journal() {
           ))}
         </ul>
       )}
-      {rating && <Sheet title="Ma note" onClose={() => setRating(null)}><RateForm movement={rating} onDone={() => { setRating(null); void reload() }} /></Sheet>}
+      {rating && <Sheet title="Ma note" onClose={() => setRating(null)}><RateForm color={byId.get(rating.wine_id)?.color} movement={rating} onDone={() => { setRating(null); void reload() }} /></Sheet>}
     </div>
   )
 }

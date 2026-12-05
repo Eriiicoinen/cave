@@ -40,6 +40,9 @@ export async function scanMany(file: File, kind: 'photo' | 'facture') {
   return call<{ items: ScannedItem[] }>({ action: 'scan_many', kind, images: [await asImage(image)] })
 }
 
+/** Un morceau d'export d'une autre app (CSV avec son en-tête) → vins encore en cave, avec leur quantité. */
+export const importRows = (text: string, source: string) => call<{ items: ScannedItem[] }>({ action: 'import', text, source })
+
 export type WeekResult = {
   plan: { week_item_id: string; wine_id: string | null; why: string; day: string; meal: 'midi' | 'soir'; dish: string }[]
   tip: string | null

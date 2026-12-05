@@ -5,7 +5,7 @@ import { useCave } from '../App'
 import { ColorDot, GardePill, Spinner, Stars, WineThumb } from '../components/bits'
 import Sheet from '../components/Sheet'
 import ShelfPicker from '../components/ShelfPicker'
-import TakeOutSheet, { RateForm } from '../components/TakeOut'
+import TakeOutSheet, { RateForm, TastingSummary } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import WineForm from '../components/WineForm'
 import { cached, cookWith, priceFromWeb, remember, type CookResult } from '../lib/ai'
@@ -212,6 +212,7 @@ export default function WineDetail() {
                   </button>
                 )}
                 {m.comment && <div className="small muted">« {m.comment} »</div>}
+                <TastingSummary m={m} />
               </li>
             ))}
           </ul>
@@ -224,7 +225,7 @@ export default function WineDetail() {
       {out && <TakeOutSheet wine={wine} bottle={out === 'any' ? undefined : out} onClose={() => setOut(null)} />}
       {moving && <MoveSheet bottle={moving} onClose={() => setMoving(null)} />}
       {adding && <AddMoreSheet wineId={wine.id} onClose={() => setAdding(false)} />}
-      {rating && <Sheet title="Ma note" onClose={() => setRating(null)}><RateForm movement={rating} onDone={() => { setRating(null); void reload() }} /></Sheet>}
+      {rating && <Sheet title="Ma note" onClose={() => setRating(null)}><RateForm color={wine.color} movement={rating} onDone={() => { setRating(null); void reload() }} /></Sheet>}
     </div>
   )
 }

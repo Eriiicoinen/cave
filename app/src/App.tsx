@@ -18,6 +18,7 @@ const Garde = lazy(() => import('./pages/Garde'))
 const Balance = lazy(() => import('./pages/Balance'))
 const TourDeFrance = lazy(() => import('./pages/TourDeFrance'))
 const WineMap = lazy(() => import('./pages/WineMap'))
+const CellarValue = lazy(() => import('./pages/CellarValue'))
 const Bilan = lazy(() => import('./pages/Bilan'))
 const Blind = lazy(() => import('./pages/Blind'))
 const Roulette = lazy(() => import('./pages/Roulette'))
@@ -99,6 +100,7 @@ function CaveLayout({ cellar }: { cellar: CellarCtx }) {
               <Route path="/explorer/equilibre" element={<Balance />} />
               <Route path="/explorer/tour-de-france" element={<TourDeFrance />} />
               <Route path="/explorer/carte" element={<WineMap />} />
+              <Route path="/explorer/valeur" element={<CellarValue />} />
               <Route path="/explorer/bilan" element={<Bilan />} />
               <Route path="/explorer/aveugle" element={<Blind />} />
               <Route path="/roulette" element={<Roulette />} />

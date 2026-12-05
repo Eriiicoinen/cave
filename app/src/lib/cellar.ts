@@ -72,7 +72,12 @@ export type Movement = {
   id: string; wine_id: string; kind: 'in' | 'out'; reason: Reason | null; quantity: number; at: string
   week_item_id: string | null; recipe_id: string | null; dish: string | null
   rating: number | null; favorite: boolean; rebuy: boolean; comment: string | null
+  /** Fiche de dégustation détaillée (facultative) */
+  score: number | null; aromas: string[]; structure: Structure | null; photo_url: string | null
 }
+
+/** Structure en bouche, chaque critère de 1 (faible) à 5 (fort). */
+export type Structure = Partial<Record<'acidite' | 'tanins' | 'corps' | 'sucre' | 'longueur', number>>
 
 export type WishSource = 'envie' | 'ailleurs' | 'racheter' | 'équilibre' | 'conseil'
 export type Wish = {
@@ -121,7 +126,7 @@ async function fetchCellar(householdId: string): Promise<Cellar> {
     supabase.from('cellar_racks').select('*').eq('household_id', householdId).order('position').order('created_at'),
     supabase.from('cellar_wines').select('*').eq('household_id', householdId),
     supabase.from('cellar_bottles').select('id, wine_id, rack_id, slot_row, slot_col, added_at, reserved_for').eq('household_id', householdId),
-    supabase.from('cellar_movements').select('id, wine_id, kind, reason, quantity, at, week_item_id, recipe_id, dish, rating, favorite, rebuy, comment')
+    supabase.from('cellar_movements').select('id, wine_id, kind, reason, quantity, at, week_item_id, recipe_id, dish, rating, favorite, rebuy, comment, score, aromas, structure, photo_url')
       .eq('household_id', householdId).order('at', { ascending: false }).limit(2000),
     supabase.from('cellar_wishlist').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
     supabase.from('cellar_plans').select('id, day, meal, wine_id, week_item_id, dish, why').eq('household_id', householdId).gte('day', yesterday).order('day'),
@@ -359,7 +364,7 @@ export async function undoTakeOut(movementId: string, b: Bottle) {
   if (error) throw error
 }
 
-export async function rateMovement(id: string, patch: Partial<Pick<Movement, 'rating' | 'favorite' | 'rebuy' | 'comment' | 'dish'>>) {
+export async function rateMovement(id: string, patch: Partial<Pick<Movement, 'rating' | 'favorite' | 'rebuy' | 'comment' | 'dish' | 'score' | 'aromas' | 'structure' | 'photo_url'>>) {
   const { error } = await supabase.from('cellar_movements').update(patch).eq('id', id)
   if (error) throw error
 }

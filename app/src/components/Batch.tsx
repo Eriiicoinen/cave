@@ -1,10 +1,11 @@
-import { Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { FileUp, Pencil, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCave } from '../App'
-import { scanLabel, scanMany } from '../lib/ai'
+import { importRows, scanLabel, scanMany } from '../lib/ai'
 import { addBottles, lastShelf, wineTitle, type WineFields } from '../lib/cellar'
 import { haptic } from '../lib/haptics'
+import { chunks, readText } from '../lib/importFile'
 import { findSame, norm } from '../lib/match'
 import { CameraButton, Chips, ColorDot, Spinner } from './bits'
 import Sheet from './Sheet'
@@ -12,15 +13,16 @@ import ShelfPicker from './ShelfPicker'
 import { useToast } from './Toast'
 import WineForm, { EMPTY_WINE } from './WineForm'
 
-type Kind = 'rafale' | 'photo' | 'facture'
+type Kind = 'rafale' | 'photo' | 'facture' | 'fichier'
 const KINDS: { value: Kind; label: string; hint: string }[] = [
   { value: 'rafale', label: 'Rafale', hint: 'Une étiquette par photo, à la chaîne : pas de validation entre deux bouteilles. Idéal pour l\'inventaire de départ.' },
   { value: 'photo', label: 'Plusieurs sur la photo', hint: 'Une étagère ou un carton ouvert : je repère chaque vin et compte les bouteilles.' },
   { value: 'facture', label: 'Facture', hint: 'Facture du caviste, ticket ou commande en ligne : une photo par page.' },
+  { value: 'fichier', label: 'Autre app (PLOC…)', hint: 'Export CSV de PLOC, Vivino, CellarTracker ou d’un tableau Excel (enregistré en CSV). Je reprends les vins encore en cave, avec leur quantité et leur prix.' },
 ]
 
 type Item = { key: string; fields: WineFields; quantity: number; label: Blob | null; from: string }
-type Job = { key: string; preview: string; status: 'reading' | 'error'; error?: string }
+type Job = { key: string; preview: string; text?: string; status: 'reading' | 'error'; error?: string }
 
 const keyOf = (f: WineFields) => [norm(f.appellation), norm(f.producer), norm(f.cuvee), f.vintage ?? ''].join('|')
 
@@ -56,7 +58,7 @@ export default function Batch() {
         const { wine, image } = await scanLabel(file)
         add = [{ key, fields: { ...EMPTY_WINE, ...wine }, quantity: 1, label: image, from: 'photo' }]
       } else {
-        const { items: found } = await scanMany(file, k)
+        const { items: found } = await scanMany(file, k === 'facture' ? 'facture' : 'photo')
         add = found.map((f, i) => {
           const { quantity, ...fields } = f
           return { key: `${key}-${i}`, fields: { ...EMPTY_WINE, ...fields }, quantity, label: null, from: k }
@@ -68,6 +70,36 @@ export default function Batch() {
     } catch (e) {
       setJobs((j) => j.map((x) => (x.key === key ? { ...x, status: 'error', error: (e as Error).message } : x)))
     }
+  }
+
+  /** Export d'une autre app : lu ici, découpé, puis chaque morceau est transformé en fiches (un à la fois). */
+  async function onFile(file: File) {
+    let parts: { text: string; label: string }[]
+    try {
+      parts = chunks(await readText(file))
+      if (!parts.length) throw new Error('Fichier vide.')
+    } catch (e) {
+      setJobs((j) => [...j, { key: crypto.randomUUID(), preview: '', text: file.name, status: 'error', error: (e as Error).message }])
+      return
+    }
+    const source = file.name
+    const queued = parts.map((p) => ({ key: crypto.randomUUID(), preview: '', text: `${file.name} · ${p.label}`, status: 'reading' as const }))
+    setJobs((j) => [...j, ...queued])
+    for (const [i, p] of parts.entries()) {
+      const key = queued[i].key
+      try {
+        const { items: found } = await importRows(p.text, source)
+        const add = found.map((f, n) => {
+          const { quantity, ...fields } = f
+          return { key: `${key}-${n}`, fields: { ...EMPTY_WINE, ...fields }, quantity, label: null, from: 'fichier' }
+        })
+        setItems((list) => merge(list, add))
+        setJobs((j) => j.filter((x) => x.key !== key))
+      } catch (e) {
+        setJobs((j) => j.map((x) => (x.key === key ? { ...x, status: 'error', error: (e as Error).message } : x)))
+      }
+    }
+    haptic()
   }
 
   const total = items.reduce((n, i) => n + i.quantity, 0)
@@ -103,12 +135,14 @@ export default function Batch() {
       <section className="card stack">
         <Chips options={KINDS.map((x) => ({ value: x.value, label: x.label }))} value={kind} onChange={setKind} />
         <p className="muted small" style={{ margin: 0 }}>{info.hint}</p>
-        <CameraButton onFile={(f) => void onPhoto(f)}>{items.length || jobs.length ? 'Photo suivante' : 'Prendre la photo'}</CameraButton>
+        {kind === 'fichier'
+          ? <FileButton onFile={(f) => void onFile(f)} />
+          : <CameraButton onFile={(f) => void onPhoto(f)}>{items.length || jobs.length ? 'Photo suivante' : 'Prendre la photo'}</CameraButton>}
       </section>
 
       {jobs.map((j) => (
         <div key={j.key} className="card row">
-          <img src={j.preview} alt="" className="thumb" style={{ width: 48, height: 48 }} />
+          {j.preview ? <img src={j.preview} alt="" className="thumb" style={{ width: 48, height: 48 }} /> : <span className="muted small">{j.text}</span>}
           {j.status === 'reading' ? <Spinner text="Lecture…" /> : (
             <>
               <span className="error grow small">{j.error}</span>
@@ -167,5 +201,18 @@ function EditItem({ item, onSave }: { item: Item; onSave: (it: Item) => void }) 
       <WineForm value={fields} onChange={setFields} />
       <button className="btn primary" onClick={() => onSave({ ...item, fields })}>Valider</button>
     </div>
+  )
+}
+
+function FileButton({ onFile }: { onFile: (f: File) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <button type="button" className="btn primary big-btn" onClick={() => input.current?.click()}>
+        <FileUp size={22} /> Choisir le fichier
+      </button>
+      <input ref={input} type="file" accept=".csv,.tsv,.txt,.json,text/csv,text/plain,application/json,.xlsx,.xls" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f) }} />
+    </>
   )
 }

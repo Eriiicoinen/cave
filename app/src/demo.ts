@@ -20,7 +20,7 @@ const wines: Wine[] = [
 const at = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString()
 const mv = (id: string, wine_id: string, daysAgo: number, o: Partial<Movement> = {}): Movement => ({
   id, wine_id, kind: 'out', reason: 'bue', quantity: 1, at: at(daysAgo), week_item_id: null, recipe_id: null, dish: null,
-  rating: null, favorite: false, rebuy: false, comment: null, ...o,
+  rating: null, favorite: false, rebuy: false, comment: null, score: null, aromas: [], structure: null, photo_url: null, ...o,
 })
 
 export const DEMO: Cellar = {
@@ -40,10 +40,15 @@ export const DEMO: Cellar = {
   ],
   movements: [
     mv('m1', 'w1', 2, { dish: 'Gigot d\'agneau' }),
-    mv('m2', 'w2', 40, { dish: 'Saumon au four', rating: 5, favorite: true, comment: 'Superbe tension' }),
+    mv('m2', 'w2', 40, { dish: 'Saumon au four', rating: 5, favorite: true, comment: 'Superbe tension', score: 93, aromas: ['citron', 'silex', 'beurre'], structure: { acidite: 5, corps: 3, longueur: 4 } }),
     mv('m3', 'w4', 300, { rating: 4, rebuy: true }),
     mv('m4', 'w6', 10, { rating: 3 }),
     { ...mv('m5', 'w1', 30), kind: 'in', reason: null, quantity: 3 },
+    { ...mv('m6', 'w3', 200), kind: 'in', reason: null, quantity: 1 },
+    { ...mv('m7', 'w5', 90), kind: 'in', reason: null, quantity: 1 },
+    { ...mv('m8', 'w4', 320), kind: 'in', reason: null, quantity: 2 },
+    { ...mv('m9', 'w2', 120), kind: 'in', reason: null, quantity: 2 },
+    { ...mv('m10', 'w6', 15), kind: 'in', reason: null, quantity: 2 },
   ],
   plans: [{ id: 'p1', day: new Date().toLocaleDateString('en-CA'), meal: 'soir', wine_id: 'w2', week_item_id: null, dish: 'Saumon au four', why: null }],
   wishes: [
