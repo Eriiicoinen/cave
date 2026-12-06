@@ -14,3 +14,8 @@ enable_signup = false
 enable_confirmations = false
 # Lien d'invitation / nouveau mot de passe valable 24 h
 otp_expiry = 86400
+
+# E-mail « mot de passe oublié », en français
+[auth.email.template.recovery]
+subject = "Ma Cave : choisis un nouveau mot de passe"
+content_path = "./supabase/templates/recovery.html"
