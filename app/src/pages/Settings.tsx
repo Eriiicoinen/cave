@@ -42,7 +42,7 @@ function NotificationsCard() {
     </section>
   )
 }
-import { RECETTES_URL, supabase } from '../lib/supabase'
+import { RECETTES_URL, STANDALONE, supabase } from '../lib/supabase'
 
 function Stepper({ label, value, set, min = 1, max = 30 }: { label: string; value: number; set: (n: number) => void; min?: number; max?: number }) {
   return (
@@ -238,7 +238,7 @@ export default function Settings() {
       <section className="card stack">
         <h2>Compte</h2>
         <p className="muted" style={{ margin: 0 }}>
-          {session?.user.email} · foyer « {household.name} », partagé avec <a href={RECETTES_URL}>Recettes &amp; Menus</a>.
+          {session?.user.email}{STANDALONE ? '' : <> · foyer « {household.name} », partagé avec <a href={RECETTES_URL}>Recettes &amp; Menus</a></>}.
         </p>
         <button className="btn" onClick={() => void supabase.auth.signOut()}>Se déconnecter</button>
       </section>

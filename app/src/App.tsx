@@ -4,10 +4,10 @@ import { HashRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from './components/Toast'
 import { useCellar, type Cellar } from './lib/cellar'
 import { SessionProvider, useSession } from './lib/session'
-import { configMissing, RECETTES_URL } from './lib/supabase'
+import { configMissing, RECETTES_URL, STANDALONE } from './lib/supabase'
 import CellarPage from './pages/Cellar'
 import Home from './pages/Home'
-import Login from './pages/Login'
+import Login, { SetPassword } from './pages/Login'
 import Scan from './pages/Scan'
 import WineDetail from './pages/WineDetail'
 
@@ -60,7 +60,7 @@ function DemoCave() {
 }
 
 function Shell() {
-  const { session, household, loading } = useSession()
+  const { session, household, loading, needsPassword, passwordSet } = useSession()
   if (DEMO_MODE) return <DemoCave />
 
   if (configMissing) {
@@ -68,6 +68,10 @@ function Shell() {
   }
   if (loading) return <main className="center-page"><p className="muted">Chargement…</p></main>
   if (!session) return <Login />
+  if (needsPassword) return <SetPassword onDone={passwordSet} />
+  if (!household && STANDALONE) {
+    return <main className="center-page"><p className="muted">Préparation de ta cave…</p><button className="btn ghost" onClick={() => window.location.reload()}>Réessayer</button></main>
+  }
   if (!household) {
     return (
       <main className="center-page">

@@ -1,0 +1,14 @@
+# Ma Cave, version autonome (sans Recettes) : projet Supabase « ma-cave-test ».
+# Le schéma est ici ; les fonctions Edge (cellar, cellar-reminders) se déploient depuis le dépôt recettes :
+#   cd ../recettes && npx supabase functions deploy cellar cellar-reminders --project-ref oovpuvdpgtabebvxtnqv
+project_id = "ma-cave-test"
+
+[auth]
+enabled = true
+site_url = "https://eriiicoinen.github.io/cave-ami/"
+additional_redirect_urls = ["https://eriiicoinen.github.io/cave-ami/", "http://localhost:5179/"]
+# Accès sur invitation uniquement : pas d'inscription libre
+enable_signup = false
+
+[auth.email]
+enable_confirmations = false

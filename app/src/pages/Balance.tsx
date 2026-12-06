@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useCave } from '../App'
+import { STANDALONE } from '../lib/supabase'
 import { Spinner } from '../components/bits'
 import { useToast } from '../components/Toast'
 import { analyseBalance, cached, remember, type BalanceResult } from '../lib/ai'
@@ -115,7 +116,7 @@ export default function Balance() {
 
       <section className="card stack">
         <h2>L'avis du sommelier</h2>
-        <p className="muted small" style={{ margin: 0 }}>Il croise ta cave, ce que tu bois et ce que tu cuisines dans Recettes.</p>
+        <p className="muted small" style={{ margin: 0 }}>Il croise ta cave et ce que tu bois{STANDALONE ? '' : ', et ce que tu cuisines dans Recettes'}.</p>
         {busy ? <Spinner text="Analyse de ta cave et de tes menus…" /> : <button className="btn soft" onClick={() => void run()}>{ai ? 'Refaire l\'analyse' : 'Analyser ma cave'}</button>}
         {error && <p className="error">{error}</p>}
         {ai && !busy && (

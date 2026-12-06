@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
+import { STANDALONE } from '../lib/supabase'
 import { averagePrice, euros } from '../lib/cellar'
 import { badges, REGIONS, regionOf } from '../lib/fun'
 import { garde } from '../lib/garde'
@@ -40,7 +41,7 @@ export default function Explore() {
     <div className="page">
       <h1>Explorer</h1>
       <div className="tiles">
-        {tiles.map((t) => (
+        {tiles.filter((t) => !STANDALONE || t.to !== '/semaine').map((t) => (
           <Link key={t.to} to={t.to} className="tile">
             <span className="tile-emoji" aria-hidden>{t.emoji}</span>
             <span className="tile-title">{t.title}</span>

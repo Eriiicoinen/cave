@@ -15,3 +15,6 @@ export type Household = { id: string; name: string }
 export type Member = { household_id: string; user_id: string; display_name: string }
 
 export const RECETTES_URL = 'https://eriiicoinen.github.io/recettes/'
+
+/** Version autonome (sans Recettes & Menus) : son propre projet Supabase, foyer créé à la première connexion. */
+export const STANDALONE = import.meta.env?.VITE_STANDALONE === '1'

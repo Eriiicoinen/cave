@@ -2,6 +2,7 @@ import { CalendarDays, Camera, Dices, LogOut, Settings as Gear, ShoppingBasket, 
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
+import { STANDALONE } from '../lib/supabase'
 import { GardePill, Spinner, WineThumb } from '../components/bits'
 import { BudgetGauge } from '../components/Budget'
 import Sheet from '../components/Sheet'
@@ -157,7 +158,7 @@ export default function Home() {
         <Link to="/scan?mode=ajout" className="quick-btn main"><Camera size={24} /><span>Ajouter</span></Link>
         <Link to="/scan?mode=sortie" className="quick-btn"><LogOut size={22} /><span>Sortir</span></Link>
         <Link to="/roulette" className="quick-btn"><Dices size={22} /><span>On ouvre quoi ?</span></Link>
-        <Link to="/semaine" className="quick-btn"><CalendarDays size={22} /><span>Semaine</span></Link>
+        {!STANDALONE && <Link to="/semaine" className="quick-btn"><CalendarDays size={22} /><span>Semaine</span></Link>}
         <Link to="/scan?mode=magasin" className="quick-btn"><ShoppingBasket size={22} /><span>En magasin</span></Link>
       </div>
 
@@ -184,7 +185,7 @@ export default function Home() {
           </div>
         ) : (
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (freeDish.trim()) void askPair(freeDish.trim(), null) }}>
-            <input className="grow" placeholder="Rien au menu Recettes. On mange quoi ?" value={freeDish} onChange={(e) => setFreeDish(e.target.value)} />
+            <input className="grow" placeholder={STANDALONE ? 'On mange quoi ce soir ?' : 'Rien au menu Recettes. On mange quoi ?'} value={freeDish} onChange={(e) => setFreeDish(e.target.value)} />
             <button className="btn soft" disabled={!freeDish.trim() || pairBusy}>Quel vin ?</button>
           </form>
         )}

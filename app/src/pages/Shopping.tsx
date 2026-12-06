@@ -2,6 +2,7 @@ import { Bell, BellRing, Camera, Plus, Share2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
+import { STANDALONE } from '../lib/supabase'
 import { Spinner, Stars } from '../components/bits'
 import Sheet from '../components/Sheet'
 import { useToast } from '../components/Toast'
@@ -119,7 +120,7 @@ export default function Shopping() {
             ))}
           </ul>
         )}
-        {(open.length > 0 || rebuy.length > 0) && (
+        {!STANDALONE && (open.length > 0 || rebuy.length > 0) && (
           <button className="btn" disabled={sending} onClick={() => void toRecettes()}>🛒 Envoyer dans les courses de Recettes</button>
         )}
         {done.length > 0 && <button className="btn ghost small-btn" onClick={() => setShowDone(!showDone)}>{showDone ? 'Masquer' : `Voir les ${done.length} achetés`}</button>}
