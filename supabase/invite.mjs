@@ -1,14 +1,14 @@
 // Version de test : crée le compte d'un testeur (s'il n'existe pas) et génère son lien de connexion.
 // Le lien est écrit dans .secrets/lien-<nom>.txt (valable 24 h, utilisable une fois) : à transmettre soi-même.
 // Usage (depuis le dossier vins) : node supabase/invite.mjs prenom.nom@exemple.fr
-// Prérequis : .secrets/ma-cave-test-keys.json ({ anon, service }), clés du projet ma-cave-test.
+// Prérequis : .secrets/alex-keys.json ({ anon, service }), clés du projet d'Alexandre (Alex.Bichon).
 import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const { createClient } = await import(new URL('../app/node_modules/@supabase/supabase-js/dist/index.mjs', import.meta.url).href)
-const keys = JSON.parse(readFileSync(`${root}.secrets/ma-cave-test-keys.json`, 'utf8'))
-const admin = createClient('https://oovpuvdpgtabebvxtnqv.supabase.co', keys.service, { auth: { persistSession: false } })
+const keys = JSON.parse(readFileSync(`${root}.secrets/alex-keys.json`, 'utf8'))
+const admin = createClient('https://qdoqpkfcqeprulmbquzh.supabase.co', keys.service, { auth: { persistSession: false } })
 const email = process.argv[2]
 if (!email) { console.error('Usage : node supabase/invite.mjs e-mail'); process.exit(1) }
 const { data: list } = await admin.auth.admin.listUsers()
