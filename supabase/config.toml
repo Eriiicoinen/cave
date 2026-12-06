@@ -5,8 +5,8 @@ project_id = "alex-bichon"
 
 [auth]
 enabled = true
-site_url = "https://eriiicoinen.github.io/cave-ami/"
-additional_redirect_urls = ["https://eriiicoinen.github.io/cave-ami/", "http://localhost:5179/"]
+site_url = "https://eriiicoinen.github.io/cave-alex/"
+additional_redirect_urls = ["https://eriiicoinen.github.io/cave-alex/", "http://localhost:5179/"]
 # Accès sur invitation uniquement : pas d'inscription libre
 enable_signup = false
 
@@ -15,7 +15,5 @@ enable_confirmations = false
 # Lien d'invitation / nouveau mot de passe valable 24 h
 otp_expiry = 86400
 
-# E-mail « mot de passe oublié », en français
-[auth.email.template.recovery]
-subject = "Ma Cave : choisis un nouveau mot de passe"
-content_path = "./supabase/templates/recovery.html"
+# E-mail « mot de passe oublié » en français : supabase/templates/recovery.html, à déclarer ici
+# ([auth.email.template.recovery]) une fois une messagerie SMTP branchée (refusé sinon sur l offre gratuite).

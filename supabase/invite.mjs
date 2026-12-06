@@ -18,7 +18,7 @@ if (!list.users.some((u) => u.email === email)) {
   if (error) throw error
   console.log('compte créé')
 } else console.log('compte déjà existant')
-const { data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo: 'https://eriiicoinen.github.io/cave-ami/' } })
+const { data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo: 'https://eriiicoinen.github.io/cave-alex/' } })
 if (error) throw error
 const file = `${root}.secrets/lien-${email.split('@')[0]}.txt`
 writeFileSync(file, data.properties.action_link + '\n')
