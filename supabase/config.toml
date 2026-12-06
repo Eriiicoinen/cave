@@ -12,3 +12,5 @@ enable_signup = false
 
 [auth.email]
 enable_confirmations = false
+# Lien d'invitation / nouveau mot de passe valable 24 h
+otp_expiry = 86400
