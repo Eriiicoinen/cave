@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import { Chips, ColorDot } from '../components/bits'
 import { BudgetGauge } from '../components/Budget'
-import { priceFromWeb } from '../lib/ai'
 import { euros, wineTitle } from '../lib/cellar'
 import { flows, valueHistory, type ValuePoint } from '../lib/value'
 import { BackLink } from './Explore'
@@ -176,77 +175,9 @@ export default function CellarValue() {
             </section>
           )}
 
-          <WebPrices />
         </>
       )}
     </div>
   )
 }
 
-/** Remplace les prix estimés des vins en cave par le prix trouvé chez les cavistes en ligne, vin par vin. */
-function WebPrices() {
-  const { wines, bottles, reload } = useCave()
-  const todo = wines.filter((w) => bottles.some((b) => b.wine_id === w.id) && (w.price_eur == null || w.estimated.includes('price_eur')))
-  const [run, setRun] = useState<{ done: number; total: number; found: number; missed: string[]; error: string | null; busy: boolean } | null>(null)
-  const stop = useRef(false)
-  useEffect(() => () => { stop.current = true }, [])
-
-  async function start() {
-    const list = [...todo]
-    const total = list.length
-    stop.current = false
-    let done = 0, found = 0, error: string | null = null
-    const missed: string[] = []
-    setRun({ done, total, found, missed, error, busy: true })
-    // 3 recherches à la fois : chaque vin prend 20 à 40 s
-    const worker = async () => {
-      for (let w = list.shift(); w && !stop.current && !error; w = list.shift()) {
-        try {
-          const r = await priceFromWeb(w.id)
-          if (r.price_eur != null) found++
-          else missed.push(wineTitle(w))
-        } catch (e) {
-          const msg = (e as Error).message
-          if (/quota|limite|429/i.test(msg)) error = msg
-          else missed.push(wineTitle(w))
-        }
-        done++
-        if (!stop.current) setRun({ done, total, found, missed: [...missed], error, busy: true })
-      }
-    }
-    await Promise.all([worker(), worker(), worker()])
-    setRun({ done, total, found, missed: [...missed], error, busy: false })
-    await reload()
-  }
-
-  if (!todo.length && !run) return null
-  return (
-    <section className="card stack">
-      <h2>Prix trouvés sur internet</h2>
-      {!run ? (
-        <>
-          <p className="muted small" style={{ margin: 0 }}>
-            {todo.length} vin{todo.length > 1 ? 's' : ''} en cave {todo.length > 1 ? 'ont' : 'a'} un prix estimé. Je peux chercher leur prix actuel chez les cavistes en ligne et le remplacer
-            (environ {Math.max(1, Math.round(todo.length * 30 / 3 / 60))} min, garde l'écran ouvert).
-          </p>
-          <button className="btn soft" onClick={() => void start()}>Chercher les prix des {todo.length} vin{todo.length > 1 ? 's' : ''}</button>
-        </>
-      ) : (
-        <>
-          <div className="row between">
-            <span>{run.busy ? `Recherche… ${run.done}/${run.total}` : `Terminé : ${run.found} prix mis à jour sur ${run.done}`}</span>
-            {run.busy && <button className="btn ghost small-btn" onClick={() => { stop.current = true }}>Arrêter</button>}
-          </div>
-          <progress max={run.total} value={run.done} style={{ width: '100%' }} />
-          {run.error && <p className="error" style={{ margin: 0 }}>{run.error}</p>}
-          {!run.busy && run.missed.length > 0 && (
-            <details>
-              <summary className="small">{run.missed.length} vin{run.missed.length > 1 ? 's' : ''} introuvable{run.missed.length > 1 ? 's' : ''} en ligne (prix estimé conservé)</summary>
-              <ul className="small">{run.missed.map((m) => <li key={m}>{m}</li>)}</ul>
-            </details>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
