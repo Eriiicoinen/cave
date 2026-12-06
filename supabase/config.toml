@@ -6,7 +6,7 @@ project_id = "alex-bichon"
 [auth]
 enabled = true
 site_url = "https://eriiicoinen.github.io/cave-alex/"
-additional_redirect_urls = ["https://eriiicoinen.github.io/cave-alex/", "http://localhost:5179/"]
+additional_redirect_urls = ["https://eriiicoinen.github.io/cave-alex/", "https://eriiicoinen.github.io/recettes-alex/", "http://localhost:5179/"]
 # Accès sur invitation uniquement : pas d'inscription libre
 enable_signup = false
 
