@@ -26,7 +26,7 @@ function NotificationsCard() {
     <section className="card stack">
       <h2>Notifications</h2>
       <p className="muted small" style={{ margin: 0 }}>
-        Le matin : « Alors, ce vin d'hier soir ? » et, le 1er du mois, les vins à boire vite. Vers 16 h : mettre au frais ou ouvrir à l'avance la bouteille prévue pour le soir. Le lundi : les alertes prix de ta liste d'envies.
+        Le matin : « Alors, ce vin d'hier soir ? » et, le 1er du mois, les vins à boire vite. Vers 16 h : mettre au frais ou ouvrir à l'avance la bouteille prévue pour le soir.
       </p>
       {state === 'unsupported' && <p className="muted" style={{ margin: 0 }}>Ce navigateur ne gère pas les notifications.</p>}
       {state === 'install-first' && <p className="muted" style={{ margin: 0 }}>Sur iPhone : ajoute d'abord Ma Cave à l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvre-la depuis l'icône.</p>}
@@ -43,6 +43,60 @@ function NotificationsCard() {
   )
 }
 import { RECETTES_URL, STANDALONE, supabase } from '../lib/supabase'
+
+const ACTIONS: Record<string, string> = {
+  scan: "Lecture d'étiquette", scan_many: 'Photos et factures', pair: 'Accords mets-vins', cook: 'Que cuisiner',
+  balance: 'Équilibre de la cave', event: 'Repas avec invités', week: 'Vins de la semaine', catalog: 'Foire aux vins',
+  prices: 'Estimation des prix', import: "Import d'une autre app", taste: 'Profil de goût', recos: 'Vins à découvrir',
+}
+const usd = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 0.1 ? 3 : 2 })} $`
+
+/** Ce que coûtent les demandes au sommelier (appels à Claude), lu dans cellar_ai_usage. */
+function SpendCard() {
+  type Spend = { total: number; day: number; lines: [string, number, number][] }
+  const [spend, setSpend] = useState<Spend | null>(null)
+  useEffect(() => {
+    const now = Date.now()
+    const monthStart = new Date(now)
+    monthStart.setDate(1)
+    monthStart.setHours(0, 0, 0, 0)
+    const since = new Date(Math.min(monthStart.getTime(), now - 86400000)).toISOString()
+    void supabase.from('cellar_ai_usage').select('action, cost_usd, created_at').gte('created_at', since).then(({ data }) => {
+      const rows = (data ?? []).map((r) => ({ action: r.action as string, cost: Number(r.cost_usd), at: Date.parse(r.created_at) }))
+      const month = rows.filter((r) => r.at >= monthStart.getTime())
+      const by = new Map<string, [number, number]>()
+      for (const r of month) { const v = by.get(r.action) ?? [0, 0]; by.set(r.action, [v[0] + r.cost, v[1] + 1]) }
+      setSpend({
+        total: month.reduce((t, r) => t + r.cost, 0),
+        day: rows.filter((r) => r.at > now - 86400000).reduce((t, r) => t + r.cost, 0),
+        lines: [...by].map(([a, [c, n]]): [string, number, number] => [a, c, n]).sort((a, b) => b[1] - a[1]),
+      })
+    })
+  }, [])
+  if (!spend) return null
+  const { total, day, lines } = spend
+  return (
+    <section className="card stack">
+      <div className="row between">
+        <h2>Coût du sommelier</h2>
+        <strong>{usd(total)}</strong>
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>
+        Ce mois-ci, pour les demandes faites à Claude (lecture d'étiquette, accords…). Dernières 24 h : {usd(day)}, plafond 1 $.
+      </p>
+      {lines.length > 0 && (
+        <ul className="plain stack" style={{ gap: 4 }}>
+          {lines.map(([a, c, n]) => (
+            <li key={a} className="row between small">
+              <span>{ACTIONS[a] ?? a} <span className="muted">· {n}</span></span>
+              <span>{usd(c)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 function Stepper({ label, value, set, min = 1, max = 30 }: { label: string; value: number; set: (n: number) => void; min?: number; max?: number }) {
   return (
@@ -232,6 +286,7 @@ export default function Settings() {
 
       <BudgetCard />
       <NotificationsCard />
+      <SpendCard />
       <ThemeCard />
       <ExportCard />
 
