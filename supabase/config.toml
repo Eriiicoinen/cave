@@ -1,7 +1,7 @@
-# Ma Cave, version autonome (sans Recettes) : projet Supabase « ma-cave-test ».
+# Ma Cave, version autonome (sans Recettes) : projet Supabase « Alex.Bichon » (celui d'Alexandre).
 # Le schéma est ici ; les fonctions Edge (cellar, cellar-reminders) se déploient depuis le dépôt recettes :
-#   cd ../recettes && npx supabase functions deploy cellar cellar-reminders --project-ref oovpuvdpgtabebvxtnqv
-project_id = "ma-cave-test"
+#   cd ../recettes && npx supabase functions deploy cellar cellar-reminders --project-ref qdoqpkfcqeprulmbquzh
+project_id = "alex-bichon"
 
 [auth]
 enabled = true

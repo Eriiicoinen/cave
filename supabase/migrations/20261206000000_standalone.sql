@@ -344,14 +344,14 @@ alter publication supabase_realtime add table public.cellar_plans;
 -- Heures UTC : 7 h ≈ 8-9 h et 15 h ≈ 16-17 h à Paris. La clé est lue dans le coffre (même clé que les rappels Recettes).
 select cron.schedule('cave-rappels-matin', '0 7 * * *', $$
   select net.http_post(
-    url := 'https://oovpuvdpgtabebvxtnqv.supabase.co/functions/v1/cellar-reminders',
+    url := 'https://qdoqpkfcqeprulmbquzh.supabase.co/functions/v1/cellar-reminders',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-reminder-key', (select decrypted_secret from vault.decrypted_secrets where name = 'reminder_key')),
     body := '{"slot":"matin"}'::jsonb)
 $$);
 select cron.schedule('cave-rappels-soir', '0 15 * * *', $$
   select net.http_post(
-    url := 'https://oovpuvdpgtabebvxtnqv.supabase.co/functions/v1/cellar-reminders',
+    url := 'https://qdoqpkfcqeprulmbquzh.supabase.co/functions/v1/cellar-reminders',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-reminder-key', (select decrypted_secret from vault.decrypted_secrets where name = 'reminder_key')),
     body := '{"slot":"soir"}'::jsonb)
@@ -403,7 +403,7 @@ alter table public.cellar_wishlist
 -- 3) Vérification des prix chaque lundi à 6 h UTC (≈ 7-8 h à Paris), notification si un prix passe sous la cible.
 select cron.schedule('cave-alertes-prix', '0 6 * * 1', $$
   select net.http_post(
-    url := 'https://oovpuvdpgtabebvxtnqv.supabase.co/functions/v1/cellar-reminders',
+    url := 'https://qdoqpkfcqeprulmbquzh.supabase.co/functions/v1/cellar-reminders',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-reminder-key', (select decrypted_secret from vault.decrypted_secrets where name = 'reminder_key')),
     body := '{"slot":"prix"}'::jsonb,
