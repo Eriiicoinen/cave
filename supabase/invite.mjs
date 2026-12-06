@@ -1,5 +1,5 @@
 // Version de test : crée le compte d'un testeur (s'il n'existe pas) et génère son lien de connexion.
-// Le lien est écrit dans .secrets/lien-invitation.txt (valable 24 h, utilisable une fois) : à transmettre soi-même.
+// Le lien est écrit dans .secrets/lien-<nom>.txt (valable 24 h, utilisable une fois) : à transmettre soi-même.
 // Usage (depuis le dossier vins) : node supabase/invite.mjs prenom.nom@exemple.fr
 // Prérequis : .secrets/ma-cave-test-keys.json ({ anon, service }), clés du projet ma-cave-test.
 import { randomBytes } from 'node:crypto'
@@ -20,5 +20,6 @@ if (!list.users.some((u) => u.email === email)) {
 } else console.log('compte déjà existant')
 const { data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo: 'https://eriiicoinen.github.io/cave-ami/' } })
 if (error) throw error
-writeFileSync(`${root}.secrets/lien-invitation.txt`, data.properties.action_link + '\n')
-console.log('lien enregistré dans .secrets/lien-invitation.txt (valable 24 h, utilisable une fois)')
+const file = `${root}.secrets/lien-${email.split('@')[0]}.txt`
+writeFileSync(file, data.properties.action_link + '\n')
+console.log(`lien enregistré dans ${file} (valable 24 h, utilisable une fois)`)
