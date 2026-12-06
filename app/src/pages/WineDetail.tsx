@@ -179,7 +179,7 @@ export default function WineDetail() {
 
       <section className="card stack">
         <h2>Avec quoi ?</h2>
-        {wine.pairings.length > 0 && <ul className="plain">{wine.pairings.map((p) => <li key={p.name}><strong>{p.name}</strong> <span className="muted small">· {p.why}</span></li>)}</ul>}
+        {wine.pairings.length > 0 && <ul className="plain">{wine.pairings.map((p) => <li key={p.name}><strong>{p.name}</strong> {p.why && <span className="muted small">· {p.why}</span>}</li>)}</ul>}
         {cook ? (
           <div className="stack">
             {cook.recipes.length > 0 && <span className="field-title">Dans ton carnet</span>}
