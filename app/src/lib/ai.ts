@@ -52,29 +52,12 @@ export const planWeek = () => call<WeekResult>({ action: 'week' })
 /** Fait estimer par Claude le prix des vins qui n'en ont pas encore. */
 export const estimatePrices = () => call<{ updated: number }>({ action: 'prices' })
 
-/** Cherche le prix actuel d'un vin sur internet (cavistes en ligne) et l'enregistre s'il est trouvé. */
-export const priceFromWeb = (wineId: string) =>
-  call<{ price_eur: number | null; source: string | null; note: string | null }>({ action: 'price_web', wine_id: wineId })
-
-/** Prix actuel d'un vin de la liste d'envies (le plus bas trouvé en ligne), enregistré sur l'envie. */
-export const wishPrice = (wishId: string) =>
-  call<{ last_price: number | null; note: string | null; url: string | null }>({ action: 'wish_price', wish_id: wishId })
-
 /** Profil de goût, dressé à partir des dégustations notées (enregistré pour le foyer). */
 export const tasteProfile = (householdId: string) => call<{ taste: Taste; taste_count: number }>({ action: 'taste', household_id: householdId })
 
 /** 5 vins à découvrir d'après le profil de goût (enregistrés pour le foyer). */
 export const recommend = (householdId: string, maxPrice: number | null, avoid: string[]) =>
   call<{ picks: Reco[] }>({ action: 'recos', household_id: householdId, max_price: maxPrice, avoid })
-
-export type ShopPrice = {
-  market: number | null; low: number | null; note: string | null; source: string | null
-  verdict: 'bon' | 'correct' | 'cher' | null; ratio: number | null
-  fit: { match: 'oui' | 'peut-être' | 'non'; why: string } | null
-}
-/** En magasin : le prix affiché comparé aux prix en ligne, et si le vin devrait plaire (profil de goût). */
-export const shopPrice = (p: { householdId: string; name: string; vintage: number | null; volume_cl: number; price: number | null; description: string }) =>
-  call<ShopPrice>({ action: 'shop_price', household_id: p.householdId, name: p.name, vintage: p.vintage, volume_cl: p.volume_cl, price: p.price, description: p.description })
 
 /** Ajoute des vins à la liste de courses de Recettes (période en cours). */
 export const sendToShopping = (items: string[]) => call<{ added: number }>({ action: 'to_shopping', items })

@@ -8,7 +8,7 @@ import ShelfPicker from '../components/ShelfPicker'
 import TakeOutSheet from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import WineForm, { EMPTY_WINE } from '../components/WineForm'
-import { scanLabel, shopPrice, type ShopPrice } from '../lib/ai'
+import { scanLabel } from '../lib/ai'
 import { addBottles, addWish, budgetOf, COLORS, euros, lastShelf, placeOf, uploadLabel, wineTitle, type Wine, type WineFields } from '../lib/cellar'
 import { regionOf } from '../lib/fun'
 import { gardeText } from '../lib/garde'
@@ -285,7 +285,7 @@ function ShopVerdict({ draft, image, onReset }: { draft: WineFields; image: Blob
         {g && <p className="muted small" style={{ margin: 0 }}>Garde : {g}</p>}
         {draft.pairings.length > 0 && <p className="muted small" style={{ margin: 0 }}>Avec : {draft.pairings.map((p) => p.name).join(', ')}</p>}
       </section>
-      <ShopPriceCard draft={draft} />
+      <ShopPriceCard />
       <button className="btn soft" disabled={saved} onClick={() => void wish()}>{saved ? 'Dans tes envies ✓' : 'Garder dans mes envies'}</button>
       <Link className="btn ghost" to="/scan?mode=ajout">Je l'ai acheté : l'ajouter à la cave</Link>
       <button className="btn ghost" onClick={onReset}>Scanner une autre bouteille</button>
@@ -293,61 +293,27 @@ function ShopVerdict({ draft, image, onReset }: { draft: WineFields; image: Blob
   )
 }
 
-/** Prix affiché en rayon : comparé aux prix en ligne, au profil de goût et au budget de l'année. */
-function ShopPriceCard({ draft }: { draft: WineFields }) {
-  const { householdId, prefs, wines, movements } = useCave()
+/** Prix affiché en rayon : ce qu'il restera du budget de l'année après cet achat. */
+function ShopPriceCard() {
+  const { prefs, wines, movements } = useCave()
   const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [res, setRes] = useState<ShopPrice | null>(null)
-  const [error, setError] = useState('')
   const price = text.trim() ? Number(text.replace(',', '.')) : null
   const budget = budgetOf(prefs, wines, movements)
-
-  async function check() {
-    setBusy(true)
-    setError('')
-    try {
-      setRes(await shopPrice({
-        householdId,
-        name: `${[draft.producer, draft.appellation, draft.cuvee].filter(Boolean).join(' · ')}, ${draft.color}`,
-        vintage: draft.vintage, volume_cl: draft.volume_cl, price: price && price > 0 ? price : null,
-        description: [draft.region, draft.grapes.join(', '), draft.profile].filter(Boolean).join(' · '),
-      }))
-    } catch (e) { setError((e as Error).message) }
-    setBusy(false)
-  }
-
-  const VERDICT = { bon: { emoji: '👍', label: 'Bon prix' }, correct: { emoji: '👌', label: 'Prix correct' }, cher: { emoji: '💸', label: 'Plutôt cher' } } as const
-  const FIT = { oui: '😍', 'peut-être': '🤔', non: '🙅' } as const
+  if (!budget) return null
   return (
     <section className="card stack">
       <h2>Le prix</h2>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); void check() }}>
-        <input className="grow" inputMode="decimal" placeholder="Prix affiché (facultatif)" value={text} onChange={(e) => { setText(e.target.value); setRes(null) }} aria-label="Prix affiché en euros" />
+      <div className="row">
+        <input className="grow" inputMode="decimal" placeholder="Prix affiché" value={text} onChange={(e) => setText(e.target.value)} aria-label="Prix affiché en euros" />
         <span className="muted">€</span>
-        <button className="btn soft" disabled={busy}>{busy ? '…' : res ? 'Revérifier' : 'Comparer'}</button>
-      </form>
-      {busy && <Spinner text="Je compare avec les cavistes en ligne…" />}
-      {res && (
-        <ul className="verdict">
-          {res.verdict && price && res.market && (
-            <li><span>{VERDICT[res.verdict].emoji}</span> <strong>{VERDICT[res.verdict].label}</strong> : {euros(price)} contre ≈ {euros(res.market)} en ligne ({res.ratio! >= 1 ? '+' : '−'}{Math.round(Math.abs(res.ratio! - 1) * 100)} %).</li>
-          )}
-          {!res.verdict && res.market && <li><span>🔎</span> En ligne : ≈ {euros(res.market)}{res.low && res.low < res.market ? `, dès ${euros(res.low)}` : ''}.</li>}
-          {!res.market && <li><span>🔎</span> Je ne trouve pas ce vin en vente en ligne.</li>}
-          {res.note && <li className="muted small"><span /> {res.note}{res.source && /^https?:\/\//.test(res.source) ? <> · <a href={res.source} target="_blank" rel="noreferrer">voir</a></> : null}</li>}
-          {res.fit && <li><span>{FIT[res.fit.match]}</span> Pour toi : {res.fit.why}</li>}
-        </ul>
-      )}
-      {!prefs?.taste && <p className="muted small" style={{ margin: 0 }}>Avec ton <Link to="/explorer/gout">profil de goût</Link>, je te dirai aussi s'il devrait te plaire.</p>}
-      {budget && price && price > 0 && (
+      </div>
+      {price != null && price > 0 && (
         <p className="small" style={{ margin: 0 }}>
           {budget.left - price >= 0
             ? <>💶 Après cet achat, il te restera <strong>{euros(Math.round(budget.left - price))}</strong> de budget cette année.</>
             : <>💶 <span className="error">Hors budget</span> : il ne te reste que {euros(Math.max(0, budget.left))} cette année.</>}
         </p>
       )}
-      {error && <p className="error">{error}</p>}
     </section>
   )
 }

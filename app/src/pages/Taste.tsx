@@ -5,7 +5,7 @@ import { BudgetGauge } from '../components/Budget'
 import { ColorDot, Spinner } from '../components/bits'
 import { useToast } from '../components/Toast'
 import { recommend, tasteProfile } from '../lib/ai'
-import { addWish, budgetOf, euros, MAX_PRICE_ALERTS, type Reco, type Taste } from '../lib/cellar'
+import { addWish, budgetOf, euros, type Reco, type Taste } from '../lib/cellar'
 import { familyOf } from '../lib/tasting'
 import { BackLink } from './Explore'
 
@@ -56,7 +56,6 @@ export default function TastePage() {
     + wishes.filter((w) => w.source === 'ailleurs' && w.rating).length
   const fresh = rated - (prefs?.taste_count ?? 0)
   const b = budgetOf(prefs, wines, movements)
-  const alerts = wishes.filter((w) => !w.done && w.target_price != null).length
 
   async function run(kind: 'taste' | 'recos', fn: () => Promise<unknown>) {
     setBusy(kind)
@@ -67,15 +66,11 @@ export default function TastePage() {
   const updateTaste = () => run('taste', () => tasteProfile(householdId))
   const moreRecos = () => run('recos', () => recommend(householdId, b && b.left > 0 ? Math.min(80, b.left) : null, (prefs?.recos ?? []).map((r) => `${r.producer ?? ''} ${r.name}`)))
 
-  async function toWish(r: Reco, alert: boolean) {
-    if (alert && alerts >= MAX_PRICE_ALERTS) { show(`Déjà ${MAX_PRICE_ALERTS} alertes prix : retire-en une dans Achats.`); return }
+  async function toWish(r: Reco) {
     try {
-      await addWish(householdId, {
-        name: `${r.name}${r.producer ? ` · ${r.producer}` : ''}`, color: r.color, source: 'conseil', why: r.why,
-        ...(alert ? { target_price: Math.round(r.price_eur) } : {}),
-      })
+      await addWish(householdId, { name: `${r.name}${r.producer ? ` · ${r.producer}` : ''}`, color: r.color, source: 'conseil', why: r.why })
       await reload()
-      show(alert ? `Alerte prix sous ${euros(Math.round(r.price_eur))} : je vérifie chaque lundi.` : 'Ajouté à tes envies.')
+      show('Ajouté à tes envies.')
     } catch (e) { show((e as Error).message) }
   }
   const inWishes = (r: Reco) => wishes.some((w) => w.name.startsWith(r.name) && (!r.producer || w.name.includes(r.producer)))
@@ -131,10 +126,7 @@ export default function TastePage() {
                   </div>
                   <p className="small" style={{ margin: 0 }}>{r.why}{r.region ? <span className="muted"> · {r.region}</span> : null}</p>
                   {inWishes(r) ? <span className="muted small">Dans tes envies ✓</span> : (
-                    <div className="row">
-                      <button className="btn ghost small-btn" onClick={() => void toWish(r, false)}>➕ Envies</button>
-                      <button className="btn ghost small-btn" onClick={() => void toWish(r, true)}>🔔 Alerte sous {euros(Math.round(r.price_eur))}</button>
-                    </div>
+                    <button className="btn ghost small-btn" onClick={() => void toWish(r)}>➕ Envies</button>
                   )}
                 </li>
               ))}

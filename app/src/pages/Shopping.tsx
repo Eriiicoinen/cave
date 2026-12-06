@@ -1,13 +1,12 @@
-import { Bell, BellRing, Camera, Plus, Share2, Trash2 } from 'lucide-react'
+import { Camera, Plus, Share2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import { STANDALONE } from '../lib/supabase'
-import { Spinner, Stars } from '../components/bits'
-import Sheet from '../components/Sheet'
+import { Stars } from '../components/bits'
 import { useToast } from '../components/Toast'
-import { sendToShopping, wishPrice } from '../lib/ai'
-import { addWish, deleteWish, euros, MAX_PRICE_ALERTS, updateWish, wineTitle, type Wish, type WishSource } from '../lib/cellar'
+import { sendToShopping } from '../lib/ai'
+import { addWish, deleteWish, updateWish, wineTitle, type Wish, type WishSource } from '../lib/cellar'
 
 const SOURCE: Record<WishSource, string> = {
   envie: 'Envie', ailleurs: 'Goûté ailleurs', racheter: 'À racheter', équilibre: 'Pour équilibrer', conseil: 'Conseil du sommelier',
@@ -18,8 +17,6 @@ export default function Shopping() {
   const show = useToast()
   const [text, setText] = useState('')
   const [showDone, setShowDone] = useState(false)
-  const [alertFor, setAlertFor] = useState<Wish | null>(null)
-  const alerts = wishes.filter((w) => !w.done && w.target_price != null).length
 
   // Vins finis que j'ai aimés ou marqués « à racheter », qui ne sont plus en cave
   const inStock = new Set(bottles.map((b) => b.wine_id))
@@ -106,15 +103,7 @@ export default function Shopping() {
                 <span className="grow">
                   {w.color && <i className={`dot c-${w.color}`} />} {w.name}
                   <span className="muted small block">{SOURCE[w.source]}{w.why ? ` · ${w.why}` : ''}{w.rating ? ` · ${'★'.repeat(w.rating)}` : ''}</span>
-                  {w.target_price != null && (
-                    <span className={`small block ${w.last_price != null && w.last_price <= w.target_price ? 'price-ok' : 'muted'}`}>
-                      🔔 sous {euros(Number(w.target_price))}{w.last_price != null ? ` · vu à ${euros(Number(w.last_price))}` : ''}
-                    </span>
-                  )}
                 </span>
-                <button className="btn ghost icon" aria-label={w.target_price != null ? 'Alerte prix' : 'Créer une alerte prix'} onClick={() => setAlertFor(w)}>
-                  {w.target_price != null ? <BellRing size={16} /> : <Bell size={16} />}
-                </button>
                 <button className="btn ghost icon" aria-label="Supprimer" onClick={() => void remove(w)}><Trash2 size={16} /></button>
               </li>
             ))}
@@ -136,67 +125,7 @@ export default function Shopping() {
           </ul>
         )}
       </section>
-      {alertFor && (
-        <Sheet title="Alerte prix" onClose={() => setAlertFor(null)}>
-          <AlertForm wish={alertFor} full={alerts >= MAX_PRICE_ALERTS && alertFor.target_price == null} onDone={async () => { setAlertFor(null); await reload() }} />
-        </Sheet>
-      )}
     </div>
   )
 }
 
-/** Prix cible d'une envie : chaque lundi je cherche le prix en ligne, et je préviens s'il passe dessous. */
-function AlertForm({ wish, full, onDone }: { wish: Wish; full: boolean; onDone: () => Promise<void> }) {
-  const [text, setText] = useState(wish.target_price != null ? String(Number(wish.target_price)) : '')
-  const [last, setLast] = useState({ price: wish.last_price ?? null, note: wish.last_price_note ?? null, url: wish.last_price_url ?? null, at: wish.last_price_at ?? null })
-  const [busy, setBusy] = useState<'save' | 'check' | null>(null)
-  const [error, setError] = useState('')
-  const target = text.trim() ? Number(text.replace(',', '.')) : null
-
-  async function save(value: number | null) {
-    if (value != null && !(value > 0)) { setError('Prix invalide.'); return }
-    setBusy('save')
-    try { await updateWish(wish.id, { target_price: value }); await onDone() } catch (e) { setError((e as Error).message); setBusy(null) }
-  }
-  async function check() {
-    setBusy('check')
-    setError('')
-    try {
-      const r = await wishPrice(wish.id)
-      setLast({ price: r.last_price, note: r.note, url: r.url, at: new Date().toISOString() })
-      if (target == null && r.last_price != null) setText(String(Math.floor(r.last_price * 0.9)))
-    } catch (e) { setError((e as Error).message) }
-    setBusy(null)
-  }
-
-  return (
-    <div className="stack">
-      <p style={{ margin: 0 }}><strong>{wish.name}</strong></p>
-      <p className="muted small" style={{ margin: 0 }}>
-        Chaque lundi matin, je cherche ce vin chez les cavistes en ligne et je t'envoie une notification s'il passe sous ton prix. {MAX_PRICE_ALERTS} alertes au plus.
-      </p>
-      {full ? <p className="error" style={{ margin: 0 }}>Tu as déjà {MAX_PRICE_ALERTS} alertes : retire-en une d'abord.</p> : (
-        <>
-          <label className="row">
-            <span>Prévenez-moi sous</span>
-            <input className="grow" inputMode="decimal" placeholder="ex. 15" value={text} onChange={(e) => setText(e.target.value)} />
-            <span>€</span>
-          </label>
-          <button className="btn primary" disabled={!!busy || target == null} onClick={() => void save(target)}>{busy === 'save' ? '…' : "Enregistrer l'alerte"}</button>
-        </>
-      )}
-      <div className="card soft-card stack">
-        {last.price != null ? (
-          <>
-            <span>Meilleur prix vu : <strong>{euros(Number(last.price))}</strong>{last.at ? <span className="muted small"> · le {new Date(last.at).toLocaleDateString('fr-FR')}</span> : null}</span>
-            {last.note && <span className="muted small">{last.note}</span>}
-            {last.url && /^https?:\/\//.test(last.url) && <a className="small" href={last.url} target="_blank" rel="noreferrer">Voir l'offre</a>}
-          </>
-        ) : <span className="muted small">{last.note ?? 'Pas encore de prix vérifié.'}</span>}
-        <button className="btn ghost" disabled={!!busy} onClick={() => void check()}>{busy === 'check' ? <Spinner text="Je cherche les prix…" /> : '🔎 Vérifier le prix maintenant'}</button>
-      </div>
-      {wish.target_price != null && <button className="btn ghost danger" disabled={!!busy} onClick={() => void save(null)}>Retirer l'alerte</button>}
-      {error && <p className="error">{error}</p>}
-    </div>
-  )
-}
