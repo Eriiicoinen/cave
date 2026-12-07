@@ -72,6 +72,8 @@ export async function readCatalog(files: File[], text: string) {
 }
 
 export type PairResult = {
+  /** Types de vin qui conviennent au plat (absents des réponses mises en cache avant leur ajout). */
+  styles?: { color: WineColor; style: string; examples: string }[]
   picks: { wine_id: string; why: string }[]
   buy: { name: string; color: WineColor; why: string } | null
   tip: string | null

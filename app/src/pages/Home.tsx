@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCave } from '../App'
 import { STANDALONE } from '../lib/supabase'
-import { GardePill, Spinner, WineThumb } from '../components/bits'
+import { ColorDot, GardePill, Spinner, WineThumb } from '../components/bits'
 import { BudgetGauge } from '../components/Budget'
 import Sheet from '../components/Sheet'
 import TakeOutSheet, { RateForm } from '../components/TakeOut'
@@ -197,6 +197,19 @@ export default function Home() {
         {pairError && <p className="error" style={{ margin: 0 }}>{pairError}</p>}
         {pair && (
           <div className="stack">
+            {!!pair.styles?.length && (
+              <div className="pair-styles">
+                <span className="muted small">Ce qu'il faut</span>
+                <ul className="plain">
+                  {pair.styles.map((s) => (
+                    <li key={s.style}>
+                      <ColorDot color={s.color} />
+                      <span><strong>{s.style}</strong> <span className="muted small">· {s.examples}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {pair.picks.length === 0 && <p style={{ margin: 0 }}>Rien dans ta cave ne va vraiment avec ce plat.</p>}
             <ul className="wine-list">
               {pair.picks.map((p, i) => {
