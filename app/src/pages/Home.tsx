@@ -9,7 +9,7 @@ import Sheet from '../components/Sheet'
 import TakeOutSheet, { RateForm } from '../components/TakeOut'
 import { useToast } from '../components/Toast'
 import { cached, estimatePrices, pairWine, remember, type PairResult } from '../lib/ai'
-import { addWish, averagePrice, COLOR_ORDER, COLORS, euros, placeOf, setPlan, wineTitle, type Movement, type Wine, type WineColor } from '../lib/cellar'
+import { addWish, COLOR_ORDER, COLORS, placeOf, setPlan, wineTitle, type Movement, type Wine, type WineColor } from '../lib/cellar'
 import { monthChallenge } from '../lib/fun'
 import { garde, urgency } from '../lib/garde'
 import { mealsOn, todayISO, type Meal } from '../lib/menu'
@@ -99,7 +99,6 @@ export default function Home() {
     store('cave.prices.tried', Date.now())
     void estimatePrices().then((r) => { if (r.updated) void reload() }).catch(() => { /* on réessaiera plus tard */ })
   }, [loading, offline, unpriced, householdId, reload])
-  const price = averagePrice(bottles, wines)
 
   // ----- Stats
   const byColor = new Map<WineColor, number>()
@@ -127,12 +126,6 @@ export default function Home() {
           <span className="display big">{bottles.length}</span>
           <span className="muted">bouteille{bottles.length > 1 ? 's' : ''}</span>
         </div>
-        {price && (
-          <p className="muted small" style={{ margin: 0 }}>
-            Prix moyen ≈ <strong>{euros(price.avg)}</strong> la bouteille · valeur ≈ {euros(price.total)}
-            {price.priced < bottles.length ? ` (sur ${price.priced} bouteille${price.priced > 1 ? 's' : ''})` : ''} · estimé
-          </p>
-        )}
         <BudgetGauge compact />
         {bottles.length > 0 && (
           <>
